@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { CONFIG } from '../config';
 
 export class BootScene extends Phaser.Scene {
     constructor() {
@@ -15,43 +14,118 @@ export class BootScene extends Phaser.Scene {
         this.scene.start('MenuScene');
     }
 
+    // Враг: пиксельный монстр 32x32
     private createEnemyTexture() {
         const g = this.add.graphics();
-        g.fillStyle(CONFIG.COLORS.ENEMY, 1);
-        g.fillRoundedRect(0, 0, 32, 32, 6);
+
+        // Основное тело
+        g.fillStyle(0xE85D75);
+        g.fillRect(8, 8, 16, 16);
+        g.fillRect(4, 12, 24, 12);
+
+        // Верхняя часть
+        g.fillRect(8, 4, 16, 8);
+
+        // Тени
+        g.fillStyle(0xA83250);
+        g.fillRect(8, 24, 16, 4);
+        g.fillRect(4, 20, 4, 4);
+
+        // Глаза
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(9, 12, 4, 4);
+        g.fillRect(19, 12, 4, 4);
+
+        g.fillStyle(0x171A2B);
+        g.fillRect(10, 13, 2, 2);
+        g.fillRect(20, 13, 2, 2);
+
+        // Ножки
+        g.fillStyle(0xA83250);
+        g.fillRect(8, 28, 4, 4);
+        g.fillRect(20, 28, 4, 4);
+
         g.generateTexture('enemy', 32, 32);
         g.destroy();
     }
 
+    // Башня: голубая защитная башня 32x32
     private createTowerTexture() {
         const g = this.add.graphics();
-        g.fillStyle(CONFIG.COLORS.TOWER, 1);
-        g.fillCircle(16, 16, 16);
-        g.fillStyle(0xffffff, 1);
-        g.fillCircle(16, 16, 6);
+
+        // Основание
+        g.fillStyle(0x263653);
+        g.fillRect(4, 20, 24, 8);
+        g.fillRect(8, 16, 16, 12);
+
+        // Корпус
+        g.fillStyle(0x55C9E8);
+        g.fillRect(8, 8, 16, 16);
+
+        // Боковые выступы
+        g.fillRect(4, 12, 4, 8);
+        g.fillRect(24, 12, 4, 8);
+
+        // Верхняя площадка
+        g.fillStyle(0x9BE8F5);
+        g.fillRect(8, 4, 16, 8);
+
+        // Энергетическое ядро
+        g.fillStyle(0xA58BFA);
+        g.fillRect(12, 12, 8, 8);
+
+        // Блик
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(12, 12, 3, 3);
+
         g.generateTexture('tower', 32, 32);
         g.destroy();
     }
 
+    // Пиксельный энергетический снаряд 8x8
     private createBulletTexture() {
         const g = this.add.graphics();
-        g.fillStyle(CONFIG.COLORS.BULLET, 1);
-        g.fillCircle(5, 5, 5);
-        g.generateTexture('bullet', 10, 10);
+
+        g.fillStyle(0xF6C85F);
+        g.fillRect(2, 0, 4, 8);
+        g.fillRect(0, 2, 8, 4);
+
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(3, 2, 2, 3);
+
+        g.generateTexture('bullet', 8, 8);
         g.destroy();
     }
 
+    // Кристалл 48x48
     private createCrystalTexture() {
         const g = this.add.graphics();
-        g.fillStyle(CONFIG.COLORS.CRYSTAL, 1);
-        // Ромб
-        g.beginPath();
-        g.moveTo(24, 0);
-        g.lineTo(48, 24);
-        g.lineTo(24, 48);
-        g.lineTo(0, 24);
-        g.closePath();
-        g.fillPath();
+
+        // Тёмная тень
+        g.fillStyle(0x493A78);
+        g.fillRect(16, 4, 20, 40);
+        g.fillRect(8, 12, 32, 24);
+
+        // Основная форма
+        g.fillStyle(0xA58BFA);
+        g.fillRect(16, 0, 16, 48);
+        g.fillRect(8, 8, 32, 32);
+        g.fillRect(4, 16, 40, 16);
+
+        // Светлая грань
+        g.fillStyle(0xD6C8FF);
+        g.fillRect(16, 8, 8, 24);
+        g.fillRect(12, 16, 4, 12);
+
+        // Тёмная грань
+        g.fillStyle(0x7055C9);
+        g.fillRect(28, 16, 8, 20);
+        g.fillRect(24, 32, 8, 8);
+
+        // Центральное свечение
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(20, 16, 4, 8);
+
         g.generateTexture('crystal', 48, 48);
         g.destroy();
     }

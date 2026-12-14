@@ -10,7 +10,10 @@ const gameConfig: Phaser.Types.Core.GameConfig = {
     width: CONFIG.WIDTH,
     height: CONFIG.HEIGHT,
     parent: 'game',
-    backgroundColor: CONFIG.COLORS.BG,
+    backgroundColor: '#171A2B',
+    pixelArt: true,
+    antialias: false,
+    roundPixels: true,
     physics: {
         default: 'arcade',
         arcade: {
