@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CONFIG } from '../config';
 import { Enemy } from '../objects/Enemy';
 import { Tower } from '../objects/Tower';
+import { track } from '../analytics';
 
 export class GameScene extends Phaser.Scene {
     public enemies!: Phaser.GameObjects.Group;
@@ -21,6 +22,8 @@ export class GameScene extends Phaser.Scene {
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
     private spawnTimer!: Phaser.Time.TimerEvent;
+
+    private runId = '';
 
     constructor() {
         super('GameScene');
@@ -63,6 +66,9 @@ export class GameScene extends Phaser.Scene {
             this.trySpawnEnemy();
             this.emitUIUpdate()
         });
+
+        this.runId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        track('game_start', { run_id: this.runId });
     }
 
     update(time: number, delta: number) {
