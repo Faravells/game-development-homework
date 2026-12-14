@@ -16,6 +16,7 @@ export class GameScene extends Phaser.Scene {
     private isGameOver!: boolean;
     private isPaused!: boolean;
     private isPhase2!: boolean;
+    private shownLeakTip: boolean = false;
 
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
@@ -33,6 +34,7 @@ export class GameScene extends Phaser.Scene {
         this.isGameOver = false;
         this.isPaused = false;
         this.isPhase2 = false;
+        this.shownLeakTip = false;
     }
 
     create() {
@@ -205,6 +207,8 @@ export class GameScene extends Phaser.Scene {
                     const tower = new Tower(this, slot.x, slot.y);
                     this.towers.add(tower);
                     this.showFloatingGold(-CONFIG.TOWER_COST, slot.x, slot.y - 30);
+                    if (this.towers.getLength() === 1)
+                        this.events.emit('tutorial-tower-built');
                     this.emitUIUpdate();
                 } else {
                     this.flashMessage('Не хватает золота!');
@@ -233,6 +237,9 @@ export class GameScene extends Phaser.Scene {
         const enemy = new Enemy(this, this.pathPoints, opts);
         this.enemies.add(enemy);
         this.spawnedCount++;
+        if (!this.isPhase2 && this.spawnedCount >= CONFIG.PHASE2_KILL_THRESHOLD) {
+            this.startPhase2();
+        }
         this.emitUIUpdate();
     }
 
@@ -244,6 +251,10 @@ export class GameScene extends Phaser.Scene {
         const y = enemy.y;
         enemy.destroy();
         this.hp--;
+        if (!this.shownLeakTip) {
+            this.shownLeakTip = true;
+            this.events.emit('tutorial-leak');
+        }
          if (this.hp > 0) {
             this.showFloatingGold(-1, x, y);
         }
@@ -268,8 +279,8 @@ export class GameScene extends Phaser.Scene {
         this.emitUIUpdate();
 
         this.killedCount++;
-        if (!this.isPhase2 && this.killedCount >= CONFIG.PHASE2_KILL_THRESHOLD) {
-            this.startPhase2();
+        if (this.killedCount === 1) {
+            this.events.emit('tutorial-first-kill');
         }
 
         this.checkVictory();

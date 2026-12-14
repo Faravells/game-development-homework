@@ -55,69 +55,14 @@ export class MenuScene extends Phaser.Scene {
             }
         ).setOrigin(0.5);
 
-        // Блок с правилами
-        this.createRulesBlock();
-
         // Кнопка «Начать игру»
         this.createStartButton();
-    }
-
-    private createRulesBlock() {
-        const rulesX = CONFIG.WIDTH / 2;
-        const rulesY = 280;
-
-        // Полупрозрачная панель под правила
-        this.add.rectangle(
-            rulesX,
-            rulesY + 80,
-            700,
-            280,
-            0x1a1a2e,
-            0.7
-        ).setStrokeStyle(2, 0x4ea8de, 0.5);
-
-        // Заголовок правил
-        this.add.text(
-            rulesX,
-            rulesY - 20,
-            '📜 ПРАВИЛА ИГРЫ',
-            {
-                fontSize: '28px',
-                color: '#ffd166',
-                fontStyle: 'bold'
-            }
-        ).setOrigin(0.5);
-
-        const rules = [
-            '🎯 Цель: уничтожить всех врагов до того, как они дойдут до кристалла.',
-            '❤️ У вас есть 5 жизней. Каждый пропущенный враг отнимает 1 жизнь.',
-            '🏰 Кликните по синему слоту, чтобы построить башню (50 золота).',
-            '💰 За каждого убитого врага вы получаете 15 золота.',
-            '⚔️ Башни автоматически атакуют врагов в радиусе действия.',
-            '🏆 Победа — когда все враги уничтожены и кристалл цел!'
-        ];
-
-        const lineStyle: Phaser.Types.GameObjects.Text.TextStyle = {
-            fontSize: '15px',
-            color: '#ffffff',
-            wordWrap: { width: 640 },
-            lineSpacing: 8
-        };
-
-        rules.forEach((rule, i) => {
-            this.add.text(
-                rulesX - 320,
-                rulesY + 20 + i * 32,
-                rule,
-                lineStyle
-            );
-        });
     }
 
     private createStartButton() {
         const button = this.add.text(
             CONFIG.WIDTH / 2,
-            CONFIG.HEIGHT - 110,
+            CONFIG.HEIGHT / 2,
             '▶  НАЧАТЬ ИГРУ',
             {
                 fontSize: '36px',

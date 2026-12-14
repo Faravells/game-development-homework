@@ -7,6 +7,8 @@ export class UIScene extends Phaser.Scene {
     private enemiesText!: Phaser.GameObjects.Text;
     private lastGold: number = CONFIG.START_GOLD;
     private pauseOverlay?: Phaser.GameObjects.Container;
+    private tutorialOverlay?: Phaser.GameObjects.Container;
+    private tutorialTimer?: Phaser.Time.TimerEvent;
 
     constructor() {
         super('UIScene');
@@ -29,23 +31,21 @@ export class UIScene extends Phaser.Scene {
             style
         ).setOrigin(1, 0);
 
-        this.add.text(
-            CONFIG.WIDTH / 2,
-            CONFIG.HEIGHT - 30,
-            'Кликните по синему слоту, чтобы построить башню (50 золота)',
-            {
-                fontSize: '18px',
-                color: '#aaaacc',
-                fontStyle: 'italic'
-            }
-        ).setOrigin(0.5);
-
         const gameScene = this.scene.get('GameScene');
         gameScene.events.on('update-ui', this.updateUI, this);
         gameScene.events.on('game-over', this.showGameOver, this);
         gameScene.events.on('victory', this.showVictory, this);
         gameScene.events.on('paused', this.showPause, this);
         gameScene.events.on('resumed', this.hidePause, this);
+        gameScene.events.on('tutorial-tower-built', this.showTowerTip, this);
+        gameScene.events.on('tutorial-first-kill', this.showKillTip, this);
+        gameScene.events.on('tutorial-leak', this.showLeakTip, this);
+        gameScene.events.on('phase2', this.showPhase2Tip, this);
+
+        this.time.delayedCall(250, () => this.showTutorialTip(
+            'Цель игры',
+            'Защитите кристалл! У вас 5 жизней. Кликните по синему слоту, чтобы построить башню за 50 золота.'
+        ));
     }
     
     shutdown() {
@@ -56,7 +56,13 @@ export class UIScene extends Phaser.Scene {
             gameScene.events.off('victory', this.showVictory, this);
             gameScene.events.off('paused', this.showPause, this);
             gameScene.events.off('resumed', this.hidePause, this);
+            gameScene.events.off('tutorial-tower-built', this.showTowerTip, this);
+            gameScene.events.off('tutorial-first-kill', this.showKillTip, this);
+            gameScene.events.off('tutorial-leak', this.showLeakTip, this);
+            gameScene.events.off('phase2', this.showPhase2Tip, this);
         }
+        this.tutorialTimer?.remove(false);
+        this.tutorialOverlay?.destroy(true);
     }
 
     private updateUI(gold: number, hp: number, enemiesLeft: number) {
@@ -87,6 +93,64 @@ export class UIScene extends Phaser.Scene {
         this.goldText.setText(`💰 ${gold}`);
         this.hpText.setText(`❤️ ${hp}`);
         this.enemiesText.setText(`👾 Осталось: ${Math.max(0, enemiesLeft)}`);
+    }
+
+    // --- Контекстные подсказки по ходу игры ---
+
+    private showTowerTip() {
+        this.showTutorialTip(
+            'Башня построена',
+            'Башня сама ищет ближайшего врага в своем радиусе и стреляет автоматически.'
+        );
+    }
+
+    private showKillTip() {
+        this.showTutorialTip(
+            'Награда за врага',
+            `За каждого уничтоженного врага вы получаете ${CONFIG.GOLD_PER_KILL} золота. Используйте его для новых башен.`
+        );
+    }
+
+    private showLeakTip() {
+        this.showTutorialTip(
+            'Враг достиг кристалла',
+            'Каждый пропущенный враг отнимает 1 жизнь. Не оставляйте дорожку без защиты.'
+        );
+    }
+
+    private showPhase2Tip() {
+        this.showTutorialTip(
+            'Вторая фаза!',
+            'После первых 25 врагов появляются более сильные: у них больше здоровья и выше скорость.'
+        );
+    }
+
+    private showTutorialTip(title: string, message: string) {
+        this.tutorialTimer?.remove(false);
+        this.tutorialOverlay?.destroy(true);
+
+        const cx = CONFIG.WIDTH / 2;
+        const y = CONFIG.HEIGHT - 42;
+        const panel = this.add.rectangle(cx, y, 850, 76, 0x101020, 0.94)
+            .setStrokeStyle(2, 0x4ea8de, 1);
+        const heading = this.add.text(cx, y - 21, title, {
+            fontSize: '23px',
+            color: '#ffd166',
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+        const body = this.add.text(cx, y + 13, message, {
+            fontSize: '17px',
+            color: '#ffffff',
+            align: 'center',
+            wordWrap: { width: 790 }
+        }).setOrigin(0.5);
+
+        this.tutorialOverlay = this.add.container(0, 0, [panel, heading, body]);
+        this.tutorialOverlay.setDepth(150);
+        this.tutorialTimer = this.time.delayedCall(6500, () => {
+            this.tutorialOverlay?.destroy(true);
+            this.tutorialOverlay = undefined;
+        });
     }
 
     // --- Пауза ---

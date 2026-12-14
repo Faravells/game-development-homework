@@ -27,7 +27,7 @@ export const CONFIG = {
     PHASE2_KILL_THRESHOLD: 25,
     ENEMY_HP_PHASE2: 150,
     ENEMY_SPEED_PHASE2: 70,
-    ENEMY_TINT_PHASE2: 0xff6600, // оранжевый
+    ENEMY_TINT_PHASE2: 0xffaa00, // оранжевый
 
     // Цвета (hex)
     COLORS: {
