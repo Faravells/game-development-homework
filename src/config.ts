@@ -10,11 +10,6 @@ export const CONFIG = {
     GOLD_PER_KILL: 15,
     TOWER_COST: 50,
 
-    // Башня
-    TOWER_RANGE: 180,
-    TOWER_FIRE_RATE: 800, // мс между выстрелами
-    TOWER_DAMAGE: 25,
-
     // Враг
     ENEMY_HP: 100,
     ENEMY_SPEED: 60, // пикселей в секунду
@@ -41,5 +36,59 @@ export const CONFIG = {
         CRYSTAL: 0x06d6a0,
         SLOT: 0x3a3a5a,
         TEXT: '#ffffff'
+    }
+};
+
+export type TowerType = 'basic' | 'ice' | 'fire' | 'electric';
+
+export interface TowerStats {
+    name: string;
+    cost: number;
+    range: number;
+    damage: number;
+    fireRate: number;
+    color: number;
+    slowDuration?: number;
+    slowMultiplier?: number;
+    splashRadius?: number;
+    chainCount?: number;
+}
+
+export const TOWER_TYPES: Record<TowerType, TowerStats> = {
+    basic: {
+        name: 'Стрелковая',
+        cost: 50,
+        range: 180,
+        damage: 25,
+        fireRate: 800,
+        color: 0x55C9E8
+    },
+    ice: {
+        name: 'Ледяная',
+        cost: 80,
+        range: 220,
+        damage: 15,
+        fireRate: 1100,
+        color: 0x80E8FF,
+        slowDuration: 1800,
+        slowMultiplier: 0.5
+    },
+    fire: {
+        name: 'Огненная',
+        cost: 120,
+        range: 160,
+        damage: 45,
+        fireRate: 1400,
+        color: 0xFF7043,
+        splashRadius: 65
+    },
+    electric: {
+        name: 'Электрическая',
+        cost: 150,
+        range: 200,
+        damage: 30,
+        fireRate: 1200,
+        color: 0xD6B4FF,
+        chainCount: 3
     }
 };

@@ -17,6 +17,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     private currentWaypointIndex: number = 0;
     private hpBar: Phaser.GameObjects.Graphics;
     private baseTint?: number;
+    private slowMultiplier: number = 1;
+    private slowTimer?: Phaser.Time.TimerEvent;
 
     constructor(scene: Phaser.Scene, path: { x: number; y: number }[], opts?: EnemyOptions) {
         super(scene, path[0].x, path[0].y, 'enemy');
@@ -52,7 +54,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
         }
 
         const angle = Phaser.Math.Angle.Between(this.x, this.y, target.x, target.y);
-        const distance = this.speed * (delta / 1000);
+        const distance = this.speed * this.slowMultiplier * (delta / 1000);
 
         this.x += Math.cos(angle) * distance;
         this.y += Math.sin(angle) * distance;
@@ -105,7 +107,29 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     }
 
     destroy(fromScene?: boolean) {
+        this.slowTimer?.remove(false);
         this.hpBar.destroy();
         super.destroy(fromScene);
+    }
+
+    public applySlow(multiplier: number, duration: number) {
+        if (!this.active) return;
+
+        this.slowTimer?.remove(false);
+
+        this.slowMultiplier = multiplier;
+        this.setTint(0x80E8FF);
+
+        this.slowTimer = this.scene.time.delayedCall(duration, () => {
+            if (!this.active) return;
+
+            this.slowMultiplier = 1;
+
+            if (this.baseTint !== undefined) {
+                this.setTint(this.baseTint);
+            } else {
+                this.clearTint();
+            }
+        });
     }
 }

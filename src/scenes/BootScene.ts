@@ -8,7 +8,11 @@ export class BootScene extends Phaser.Scene {
     create() {
         this.createEnemyTexture();
         this.createTowerTexture();
+        this.createIceTowerTexture();
+        this.createFireTowerTexture();
+        this.createElectricTowerTexture();
         this.createBulletTexture();
+        this.createSpecialBulletTextures();
         this.createCrystalTexture();
 
         this.scene.start('MenuScene');
@@ -128,5 +132,97 @@ export class BootScene extends Phaser.Scene {
 
         g.generateTexture('crystal', 48, 48);
         g.destroy();
+    }
+
+    private createIceTowerTexture() {
+        const g = this.add.graphics();
+
+        g.fillStyle(0x285477);
+        g.fillRect(4, 20, 24, 8);
+
+        g.fillStyle(0x80E8FF);
+        g.fillRect(8, 8, 16, 16);
+        g.fillRect(4, 12, 4, 8);
+        g.fillRect(24, 12, 4, 8);
+
+        g.fillStyle(0xD9FAFF);
+        g.fillRect(8, 4, 16, 8);
+        g.fillRect(12, 12, 8, 8);
+
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(14, 8, 4, 4);
+
+        g.generateTexture('tower_ice', 32, 32);
+        g.destroy();
+    }
+
+    private createFireTowerTexture() {
+        const g = this.add.graphics();
+
+        g.fillStyle(0x71352D);
+        g.fillRect(4, 20, 24, 8);
+
+        g.fillStyle(0xC74732);
+        g.fillRect(8, 8, 16, 16);
+        g.fillRect(4, 12, 4, 8);
+        g.fillRect(24, 12, 4, 8);
+
+        g.fillStyle(0xFF7043);
+        g.fillRect(8, 4, 16, 8);
+
+        g.fillStyle(0xFFD166);
+        g.fillRect(12, 12, 8, 8);
+
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(14, 12, 4, 4);
+
+        g.generateTexture('tower_fire', 32, 32);
+        g.destroy();
+    }
+
+    private createElectricTowerTexture() {
+        const g = this.add.graphics();
+
+        g.fillStyle(0x352C63);
+        g.fillRect(4, 20, 24, 8);
+
+        g.fillStyle(0x7656C9);
+        g.fillRect(8, 8, 16, 16);
+        g.fillRect(4, 12, 4, 8);
+        g.fillRect(24, 12, 4, 8);
+
+        g.fillStyle(0xD6B4FF);
+        g.fillRect(8, 4, 16, 8);
+
+        g.fillStyle(0xFFF176);
+        g.fillRect(12, 12, 8, 8);
+
+        g.fillStyle(0xFFFFFF);
+        g.fillRect(14, 8, 4, 4);
+
+        g.generateTexture('tower_electric', 32, 32);
+        g.destroy();
+    }
+
+    private createSpecialBulletTextures() {
+        const types = [
+            { key: 'bullet_ice', color: 0x80E8FF },
+            { key: 'bullet_fire', color: 0xFF7043 },
+            { key: 'bullet_electric', color: 0xD6B4FF }
+        ];
+
+        types.forEach(type => {
+            const g = this.add.graphics();
+
+            g.fillStyle(type.color);
+            g.fillRect(2, 0, 4, 8);
+            g.fillRect(0, 2, 8, 4);
+
+            g.fillStyle(0xFFFFFF);
+            g.fillRect(3, 2, 2, 3);
+
+            g.generateTexture(type.key, 8, 8);
+            g.destroy();
+        });
     }
 }

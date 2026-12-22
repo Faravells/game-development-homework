@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CONFIG } from '../config';
+import { CONFIG, TowerType, TOWER_TYPES } from '../config';
 import { Enemy } from '../objects/Enemy';
 import { Tower } from '../objects/Tower';
 import { track } from '../analytics';
@@ -18,6 +18,8 @@ export class GameScene extends Phaser.Scene {
     private isPaused!: boolean;
     private isPhase2!: boolean;
     private shownLeakTip: boolean = false;
+    private buildMenu?: Phaser.GameObjects.Container;
+    private selectedSlot?: { x: number; y: number };
 
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
@@ -95,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     private togglePause() {
         if (this.isGameOver) return;
         if (!this.isPaused) {
+            this.closeBuildMenu();
             this.isPaused = true;
             this.time.paused = true;
             this.tweens.pauseAll();
@@ -204,32 +207,150 @@ export class GameScene extends Phaser.Scene {
         crystal.setDepth(2);
     }
 
+    // --- Меню выбора башен ---
+    private closeBuildMenu() {
+        this.buildMenu?.destroy(true);
+        this.buildMenu = undefined;
+        this.selectedSlot = undefined;
+    }
+
+    private buildTower(type: TowerType) {
+        if (!this.selectedSlot || this.isGameOver || this.isPaused) return;
+        const stats = TOWER_TYPES[type];
+        if (this.gold < stats.cost) return;
+        const { x, y } = this.selectedSlot;
+        this.gold -= stats.cost;
+        const tower = new Tower(this, x, y, type);
+        this.towers.add(tower);
+        this.showFloatingGold(-stats.cost, x, y - 30);
+        this.closeBuildMenu();
+        if (this.towers.getLength() === 1) {
+            this.events.emit('tutorial-tower-built');
+        }
+        this.emitUIUpdate();
+    }
+
+    private openBuildMenu(slot: { x: number; y: number }) {
+        this.closeBuildMenu();
+        this.selectedSlot = slot;
+
+        const menuWidth = 340;
+        const menuHeight = 270;
+        const cx = Phaser.Math.Clamp(slot.x, menuWidth / 2 + 10, CONFIG.WIDTH - menuWidth / 2 - 10);
+        const cy = Phaser.Math.Clamp(slot.y - 175,  menuHeight / 2 + 10, CONFIG.HEIGHT - menuHeight / 2 - 10);
+        const container = this.add.container(0, 0);
+        container.setDepth(250);
+
+        // Затемнение игрового фона
+        const backdrop = this.add.rectangle(
+            CONFIG.WIDTH / 2,
+            CONFIG.HEIGHT / 2,
+            CONFIG.WIDTH,
+            CONFIG.HEIGHT,
+            0x000000,
+            0.45
+        ).setInteractive();
+        backdrop.on('pointerdown', () => {
+            this.closeBuildMenu();
+        });
+        container.add(backdrop);
+
+        // Пиксельная панель
+        const panel = this.add.graphics();
+        panel.fillStyle(0x171A2B, 1);
+        panel.fillRect(cx - menuWidth / 2, cy - menuHeight / 2, menuWidth, menuHeight);
+        panel.lineStyle(4, 0x55C9E8, 1);
+        panel.strokeRect(cx - menuWidth / 2, cy - menuHeight / 2, menuWidth, menuHeight);
+        panel.lineStyle(2, 0x52617E, 1);
+        panel.strokeRect(cx - menuWidth / 2 + 7, cy - menuHeight / 2 + 7, menuWidth - 14, menuHeight - 14);
+        container.add(panel);
+
+        const title = this.add.text(cx, cy - 105, 'ВЫБОР БАШНИ', {
+            fontSize: '22px',
+            color: '#9BE8F5',
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+        container.add(title);
+
+        const types: TowerType[] = [
+            'basic',
+            'ice',
+            'fire',
+            'electric'
+        ];
+        types.forEach((type, index) => {
+            const stats = TOWER_TYPES[type];
+            const col = index % 2;
+            const row = Math.floor(index / 2);
+            const x = cx - 78 + col * 156;
+            const y = cy - 43 + row * 88;
+            const affordable = this.gold >= stats.cost;
+
+            const card = this.add.graphics();
+            card.fillStyle(affordable ? 0x293650 : 0x171A2B, 1);
+            card.fillRect(x - 70, y - 34, 140, 72);
+            card.lineStyle(2, affordable ? stats.color : 0x454545, 1);
+            card.strokeRect(x - 70, y - 34, 140, 72);
+            container.add(card);
+
+            const towerPreview = this.add.image(
+                x - 43,
+                y - 3,
+                type === 'basic' ? 'tower' : `tower_${type}`
+            ).setScale(1.25);
+            const name = this.add.text(
+                x - 20,
+                y - 23,
+                stats.name,
+                {
+                    fontSize: '12px',
+                    color: affordable ? '#FFFFFF' : '#555555',
+                    fontStyle: 'bold'
+                }
+            );
+            const price = this.add.text(
+                x - 20,
+                y + 3,
+                `${stats.cost} GOLD`,
+                {
+                    fontSize: '12px',
+                    color: affordable ? '#FFD166' : '#555555'
+                }
+            );
+            container.add([towerPreview, name, price]);
+
+            if (!affordable) {
+                // Затемняем всю карточку
+                const dark = this.add.rectangle(x, y + 2, 140, 72, 0x000000, 0.65);
+                container.add(dark);
+                return;
+            }
+
+            const hitArea = this.add.rectangle(x, y + 2, 140, 72, 0xffffff, 0).setInteractive({ useHandCursor: true });
+            hitArea.on('pointerdown', () => {
+                this.buildTower(type);
+            });
+            container.add(hitArea);
+        });
+
+        this.buildMenu = container;
+    }
+
     // --- Действия ---
 
     private handleClick(pointer: Phaser.Input.Pointer) {
         if (this.isGameOver || this.isPaused) return;
+        // Если меню выбора башни открыто, не обрабатываем другие слоты
+        if (this.buildMenu) return;
 
         for (const slot of this.towerSlots) {
             const dist = Phaser.Math.Distance.Between(pointer.x, pointer.y, slot.x, slot.y);
-            if (dist < 30) {
-                const occupied = this.towers.getChildren().some(
-                    (t: any) => t.x === slot.x && t.y === slot.y
-                );
-                if (occupied) return;
+            if (dist >= 30) continue;
 
-                if (this.gold >= CONFIG.TOWER_COST) {
-                    this.gold -= CONFIG.TOWER_COST;
-                    const tower = new Tower(this, slot.x, slot.y);
-                    this.towers.add(tower);
-                    this.showFloatingGold(-CONFIG.TOWER_COST, slot.x, slot.y - 30);
-                    if (this.towers.getLength() === 1)
-                        this.events.emit('tutorial-tower-built');
-                    this.emitUIUpdate();
-                } else {
-                    this.flashMessage('Не хватает золота!');
-                }
-                return;
-            }
+            const occupied = this.towers.getChildren().some((t: any) => t.x === slot.x && t.y === slot.y);
+            if (occupied) return;
+            this.openBuildMenu(slot);
+            return;
         }
     }
 
