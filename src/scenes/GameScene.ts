@@ -96,19 +96,15 @@ export class GameScene extends Phaser.Scene {
         if (this.isGameOver) return;
         if (!this.isPaused) {
             this.isPaused = true;
-
             this.time.paused = true;
             this.tweens.pauseAll();
             this.physics.world.pause();
-
             this.events.emit('paused');
         } else {
             this.isPaused = false;
-
             this.time.paused = false;
             this.tweens.resumeAll();
             this.physics.world.resume();
-
             this.events.emit('resumed');
         }
     }
@@ -156,11 +152,13 @@ export class GameScene extends Phaser.Scene {
         ];
     }
 
+    // Слоты, куда можно ставить башни
     private defineTowerSlots() {
-        // Слоты, куда можно ставить башни (рядом с дорогой)
         this.towerSlots = [
-            { x: 150, y: 300 }, { x: 450, y: 250 },
-            { x: 500, y: 550 }, { x: 850, y: 500 },
+            { x: 150, y: 300 },
+            { x: 450, y: 250 },
+            { x: 500, y: 550 },
+            { x: 850, y: 500 },
             { x: 600, y: 250 },
         ];
     }
@@ -168,8 +166,17 @@ export class GameScene extends Phaser.Scene {
     private drawMap() {
         const graphics = this.add.graphics();
 
+        // Граница дороги
+        graphics.lineStyle(68, CONFIG.COLORS.PATH_BORDER, 1);
+        graphics.beginPath();
+        graphics.moveTo(this.pathPoints[0].x, this.pathPoints[0].y);
+        for (let i = 1; i < this.pathPoints.length; i++) {
+            graphics.lineTo(this.pathPoints[i].x, this.pathPoints[i].y);
+        }
+        graphics.strokePath();
+
         // Дорога
-        graphics.lineStyle(60, CONFIG.COLORS.PATH, 1);
+        graphics.lineStyle(56, CONFIG.COLORS.PATH, 1);
         graphics.beginPath();
         graphics.moveTo(this.pathPoints[0].x, this.pathPoints[0].y);
         for (let i = 1; i < this.pathPoints.length; i++) {
@@ -181,17 +188,19 @@ export class GameScene extends Phaser.Scene {
         // Слоты для башен
         this.towerSlots.forEach(slot => {
             const g = this.add.graphics();
-            g.fillStyle(CONFIG.COLORS.SLOT, 0.6);
-            g.fillRoundedRect(slot.x - 24, slot.y - 24, 48, 48, 8);
-            g.lineStyle(2, CONFIG.COLORS.TOWER, 0.5);
-            g.strokeRoundedRect(slot.x - 24, slot.y - 24, 48, 48, 8);
+            g.fillStyle(CONFIG.COLORS.SLOT, 1);
+            g.fillRect(slot.x - 25, slot.y - 25, 50, 50);
+            g.lineStyle(3, CONFIG.COLORS.TOWER, 1);
+            g.strokeRect(slot.x - 25, slot.y - 25, 50, 50);
+            g.fillStyle(0x9BE8F5, 1);
+            g.fillRect(slot.x - 3, slot.y - 3, 6, 6);
             g.setDepth(1);
         });
     }
 
     private createCrystal() {
         const lastPoint = this.pathPoints[this.pathPoints.length - 1];
-        const crystal = this.add.image(lastPoint.x, lastPoint.y, 'crystal');
+        const crystal = this.add.image(lastPoint.x, lastPoint.y, 'crystal').setScale(1.5);
         crystal.setDepth(2);
     }
 

@@ -33,6 +33,7 @@ export const CONFIG = {
     COLORS: {
         BG: 0x2d2d44,
         PATH: 0x4a4a6a,
+        PATH_BORDER: 0x303653,
         TOWER: 0x4ea8de,
         TOWER_RANGE: 0x4ea8de,
         ENEMY: 0xef476f,
