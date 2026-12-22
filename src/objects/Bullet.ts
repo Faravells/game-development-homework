@@ -13,7 +13,8 @@ export class Bullet extends Phaser.GameObjects.Sprite {
         x: number,
         y: number,
         target: Enemy,
-        type: TowerType
+        type: TowerType,
+        damage: number = TOWER_TYPES[type].damage
     ) {
         const texture = type === 'ice'
             ? 'bullet_ice'
@@ -27,7 +28,7 @@ export class Bullet extends Phaser.GameObjects.Sprite {
 
         this.target = target;
         this.towerType = type;
-        this.damage = TOWER_TYPES[type].damage;
+        this.damage = damage;
 
         scene.add.existing(this);
         this.setDepth(5);
@@ -86,22 +87,18 @@ export class Bullet extends Phaser.GameObjects.Sprite {
         }
 
         if (this.towerType === 'fire') {
-            const enemies = (this.scene as any).enemies;
+            const enemies = scene.enemies;
             if (enemies) {
                 const radius = stats.splashRadius!;
-
                 enemies.getChildren().forEach((obj: any) => {
                     const enemy = obj as Enemy;
-
                     if (!enemy.active || enemy === this.target) return;
-
                     const dist = Phaser.Math.Distance.Between(
                         this.target.x,
                         this.target.y,
                         enemy.x,
                         enemy.y
                     );
-
                     if (dist <= radius) {
                         enemy.takeDamage(
                             Math.floor(this.damage * 0.5)

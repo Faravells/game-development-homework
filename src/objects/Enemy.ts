@@ -19,6 +19,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     private baseTint?: number;
     private slowMultiplier: number = 1;
     private slowTimer?: Phaser.Time.TimerEvent;
+    private isSlowed: boolean = false;
 
     constructor(scene: Phaser.Scene, path: { x: number; y: number }[], opts?: EnemyOptions) {
         super(scene, path[0].x, path[0].y, 'enemy');
@@ -74,7 +75,9 @@ export class Enemy extends Phaser.GameObjects.Sprite {
         this.setTint(0xffffff);
         this.scene.time.delayedCall(80, () => {
             if (!this.active) return;
-            if (this.baseTint !== undefined) {
+            if (this.isSlowed) {
+                this.setTint(0x80E8FF);
+            } else if (this.baseTint !== undefined) {
                 this.setTint(this.baseTint);
             } else {
                 this.clearTint();
@@ -118,12 +121,14 @@ export class Enemy extends Phaser.GameObjects.Sprite {
         this.slowTimer?.remove(false);
 
         this.slowMultiplier = multiplier;
+        this.isSlowed = true;
         this.setTint(0x80E8FF);
 
         this.slowTimer = this.scene.time.delayedCall(duration, () => {
             if (!this.active) return;
 
             this.slowMultiplier = 1;
+            this.isSlowed = false;
 
             if (this.baseTint !== undefined) {
                 this.setTint(this.baseTint);

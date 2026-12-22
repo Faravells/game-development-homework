@@ -20,6 +20,7 @@ export class GameScene extends Phaser.Scene {
     private shownLeakTip: boolean = false;
     private buildMenu?: Phaser.GameObjects.Container;
     private selectedSlot?: { x: number; y: number };
+    private selectedTower?: Tower;
 
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
@@ -208,10 +209,12 @@ export class GameScene extends Phaser.Scene {
     }
 
     // --- Меню выбора башен ---
+
     private closeBuildMenu() {
         this.buildMenu?.destroy(true);
         this.buildMenu = undefined;
         this.selectedSlot = undefined;
+        this.selectedTower = undefined;
     }
 
     private buildTower(type: TowerType) {
@@ -336,6 +339,171 @@ export class GameScene extends Phaser.Scene {
         this.buildMenu = container;
     }
 
+    // --- Меню управления башней ---
+
+    private sellTower(tower: Tower) {
+        if (!tower.active || this.isGameOver || this.isPaused) return;
+        const refund = Math.floor(tower.investedCost * 0.5);
+        const x = tower.x;
+        const y = tower.y;
+        tower.destroy();
+        this.gold += refund;
+        this.showFloatingGold(refund, x, y - 30);
+        this.closeBuildMenu();
+        this.emitUIUpdate();
+    }
+
+    private openTowerMenu(tower: Tower) {
+        this.closeBuildMenu();
+        this.selectedTower = tower;
+
+        const menuWidth = 340;
+        const menuHeight = 290;
+
+        const cx = Phaser.Math.Clamp(
+            tower.x,
+            menuWidth / 2 + 10,
+            CONFIG.WIDTH - menuWidth / 2 - 10
+        );
+
+        const cy = Phaser.Math.Clamp(
+            tower.y - 180,
+            menuHeight / 2 + 10,
+            CONFIG.HEIGHT - menuHeight / 2 - 10
+        );
+
+        const container = this.add.container(0, 0);
+        container.setDepth(250);
+
+        const backdrop = this.add.rectangle(
+            CONFIG.WIDTH / 2,
+            CONFIG.HEIGHT / 2,
+            CONFIG.WIDTH,
+            CONFIG.HEIGHT,
+            0x000000,
+            0.45
+        ).setInteractive();
+
+        backdrop.on('pointerdown', () => this.closeBuildMenu());
+        container.add(backdrop);
+
+        const panel = this.add.graphics();
+        panel.fillStyle(0x171A2B, 1);
+        panel.fillRect(cx - menuWidth / 2, cy - menuHeight / 2, menuWidth, menuHeight);
+        panel.lineStyle(4, 0x55C9E8, 1);
+        panel.strokeRect(cx - menuWidth / 2, cy - menuHeight / 2, menuWidth, menuHeight);
+        panel.lineStyle(2, 0x52617E, 1);
+        panel.strokeRect(cx - menuWidth / 2 + 7, cy - menuHeight / 2 + 7, menuWidth - 14, menuHeight - 14);
+        container.add(panel);
+
+        const stats = tower.getStats();
+        const baseStats = TOWER_TYPES[tower.type];
+
+        const title = this.add.text(cx, cy - 120, baseStats.name.toUpperCase(), {
+            fontSize: '22px',
+            color: '#9BE8F5',
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+        container.add(title);
+
+        const preview = this.add.image(cx - 115, cy - 65, tower.texture.key).setScale(1.5);
+        container.add(preview);
+
+        const levelText = this.add.text(cx - 65, cy - 90, `УРОВЕНЬ ${tower.level} / 3`, {
+            fontSize: '17px',
+            color: '#FFD166',
+            fontStyle: 'bold'
+        });
+
+        const towerDescriptions: Record<TowerType, string> = {
+            basic: 'Наносит стабильный урон одиночным целям.',
+            ice: 'Замедляет врагов при попадании.',
+            fire: 'Наносит урон по области вокруг цели.',
+            electric: 'Поражает несколько врагов цепной молнией.'
+        };
+        const description = this.add.text(
+            cx - 65,
+            cy - 63,
+            `${towerDescriptions[tower.type]}\n\nУрон: ${stats.damage}\nДальность: ${stats.range}\nСтрельба: ${stats.fireRate} мс`,
+            {
+                fontSize: '11px',
+                color: '#FFFFFF',
+                lineSpacing: 3,
+                wordWrap: { width: 185 }
+            }
+        );
+        container.add([levelText, description]);
+
+        const upgradeCost = tower.getUpgradeCost();
+        const canUpgrade = tower.level < 3;
+        const affordable = canUpgrade && this.gold >= upgradeCost;
+        const upgradeY = cy + 25;
+
+        const upgradeButton = this.add.graphics();
+        upgradeButton.fillStyle(affordable ? 0x245B48 : 0x353545, 1);
+        upgradeButton.fillRect(cx - 140, upgradeY - 20, 280, 42);
+        upgradeButton.lineStyle(2, affordable ? 0x06D6A0 : 0x555555, 1);
+        upgradeButton.strokeRect(cx - 140, upgradeY - 20, 280, 42);
+        container.add(upgradeButton);
+
+        const upgradeLabel = this.add.text(
+            cx,
+            upgradeY,
+            canUpgrade ? `УЛУЧШИТЬ  -  ${upgradeCost} GOLD` : 'МАКСИМАЛЬНЫЙ УРОВЕНЬ',
+            {
+                fontSize: '14px',
+                color: affordable ? '#FFFFFF' : '#888888',
+                fontStyle: 'bold'
+            }
+        ).setOrigin(0.5);
+        container.add(upgradeLabel);
+
+        if (affordable) {
+            const hitArea = this.add.rectangle(cx, upgradeY, 280, 42, 0xffffff, 0)
+                .setInteractive({ useHandCursor: true });
+
+            hitArea.on('pointerdown', () => {
+                if (!tower.active || tower.level >= 3) return;
+
+                const cost = tower.getUpgradeCost();
+                if (this.gold < cost) return;
+
+                this.gold -= cost;
+                tower.upgrade();
+                this.showFloatingGold(-cost, tower.x, tower.y - 35);
+                this.emitUIUpdate();
+                this.openTowerMenu(tower);
+            });
+
+            container.add(hitArea);
+        }
+
+        const sellY = cy + 85;
+        const refund = Math.floor(tower.investedCost * 0.5);
+
+        const sellButton = this.add.graphics();
+        sellButton.fillStyle(0x542B36, 1);
+        sellButton.fillRect(cx - 140, sellY - 20, 280, 42);
+        sellButton.lineStyle(2, 0xEF476F, 1);
+        sellButton.strokeRect(cx - 140, sellY - 20, 280, 42);
+        container.add(sellButton);
+
+        const sellLabel = this.add.text(cx, sellY, `ПРОДАТЬ  +${refund} GOLD`, {
+            fontSize: '14px',
+            color: '#FF8585',
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+        container.add(sellLabel);
+
+        const sellHitArea = this.add.rectangle(cx, sellY, 280, 42, 0xffffff, 0)
+            .setInteractive({ useHandCursor: true });
+
+        sellHitArea.on('pointerdown', () => this.sellTower(tower));
+        container.add(sellHitArea);
+
+        this.buildMenu = container;
+    }
+
     // --- Действия ---
 
     private handleClick(pointer: Phaser.Input.Pointer) {
@@ -347,9 +515,12 @@ export class GameScene extends Phaser.Scene {
             const dist = Phaser.Math.Distance.Between(pointer.x, pointer.y, slot.x, slot.y);
             if (dist >= 30) continue;
 
-            const occupied = this.towers.getChildren().some((t: any) => t.x === slot.x && t.y === slot.y);
-            if (occupied) return;
-            this.openBuildMenu(slot);
+            const tower = this.towers.getChildren().find((t: any) => t.active && t.x === slot.x && t.y === slot.y) as Tower | undefined;
+            if (tower) {
+                this.openTowerMenu(tower);
+            } else {
+                this.openBuildMenu(slot);
+            }
             return;
         }
     }
@@ -410,6 +581,7 @@ export class GameScene extends Phaser.Scene {
         const x = enemy.x;
         const y = enemy.y;
         this.gold += CONFIG.GOLD_PER_KILL;
+        this.refreshBuildMenu();
         enemy.destroy();
         this.showFloatingGold(CONFIG.GOLD_PER_KILL, x, y);
         this.emitUIUpdate();
@@ -494,5 +666,13 @@ export class GameScene extends Phaser.Scene {
         const alive = this.enemies.countActive(true);
         const remaining = CONFIG.TOTAL_ENEMIES - this.spawnedCount + alive;
         this.events.emit('update-ui', this.gold, this.hp, remaining);
+    }
+
+    private refreshBuildMenu() {
+        if (!this.buildMenu || !this.selectedSlot || this.selectedTower) {
+            return;
+        }
+        const slot = { ...this.selectedSlot };
+        this.openBuildMenu(slot);
     }
 }
