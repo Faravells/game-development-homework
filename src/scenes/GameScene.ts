@@ -28,6 +28,7 @@ export class GameScene extends Phaser.Scene {
 
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
+    private lockedTowerSlots: { x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics }[] = [];
     private spawnTimer?: Phaser.Time.TimerEvent;
 
     private runId = '';
@@ -135,6 +136,13 @@ export class GameScene extends Phaser.Scene {
             { x: 850, y: 500 },
             { x: 600, y: 250 },
         ];
+
+        this.lockedTowerSlots = [
+            { x: 150, y: 500, cost: 250, unlocked: false },
+            { x: 450, y: 550, cost: 350, unlocked: false },
+            { x: 850, y: 300, cost: 450, unlocked: false },
+            { x: 900, y: 500, cost: 600, unlocked: false },
+        ];
     }
 
     private drawMap() {
@@ -169,6 +177,35 @@ export class GameScene extends Phaser.Scene {
             g.fillStyle(0x9BE8F5, 1);
             g.fillRect(slot.x - 3, slot.y - 3, 6, 6);
             g.setDepth(1);
+        });
+
+        // Закрытые слоты для башен
+        this.lockedTowerSlots.forEach(slot => {
+            const g = this.add.graphics();
+            g.fillStyle(0x171A2B, 1);
+            g.fillRect(slot.x - 25, slot.y - 25, 50, 50);
+            g.lineStyle(3, 0xFFD166, 1);
+            g.strokeRect(slot.x - 25, slot.y - 25, 50, 50);
+            // Замок
+            g.lineStyle(3, 0xFFD166, 1);
+            g.strokeRoundedRect(slot.x - 9, slot.y - 5, 18, 15, 2);
+            g.strokeCircle(slot.x, slot.y - 8, 7);
+            g.fillStyle(0xFFD166, 1);
+            g.fillCircle(slot.x, slot.y + 2, 2);
+            g.setDepth(1);
+            slot.graphics = g;
+            this.add.text(
+                slot.x,
+                slot.y + 36,
+                `${slot.cost} G`,
+                {
+                    fontSize: '13px',
+                    color: '#FFD166',
+                    fontStyle: 'bold',
+                    stroke: '#171A2B',
+                    strokeThickness: 3
+                }
+            ).setOrigin(0.5).setDepth(2);
         });
     }
 
@@ -480,6 +517,18 @@ export class GameScene extends Phaser.Scene {
         if (this.isGameOver || this.isPaused) return;
         // Если меню выбора башни открыто, не обрабатываем другие слоты
         if (this.buildMenu) return;
+        // Проверяем закрытые слоты
+        for (const slot of this.lockedTowerSlots) {
+            if (slot.unlocked) continue;
+            const dist = Phaser.Math.Distance.Between(
+                pointer.x, pointer.y,
+                slot.x, slot.y
+            );
+            if (dist < 30) {
+                this.openLockedSlotMenu(slot);
+                return;
+            }
+        }
 
         for (const slot of this.towerSlots) {
             const dist = Phaser.Math.Distance.Between(pointer.x, pointer.y, slot.x, slot.y);
@@ -508,13 +557,14 @@ export class GameScene extends Phaser.Scene {
         const stats = ENEMY_STATS[kind];
 
         // С каждым раундом враги постепенно становятся сильнее
-        const difficulty = 1 + (this.currentWave - 1) * 0.12;
+        const difficulty = Math.pow(1.07, this.currentWave - 1);
+        const speedMultiplier = 1 + (this.currentWave - 1) * 0.01;
         const enemy = new Enemy(this, this.pathPoints, {
             hp: Math.round(stats.hp * difficulty),
-            speed: stats.speed * (1 + (this.currentWave - 1) * 0.025),
+            speed: stats.speed * speedMultiplier,
             tint: stats.tint,
             texture: `enemy_${kind}`,
-            reward: CONFIG.GOLD_PER_KILL
+            reward: Math.round(CONFIG.GOLD_PER_KILL * difficulty * 0.5)
         });
         this.enemies.add(enemy);
         this.waveSpawnIndex++;
@@ -701,7 +751,7 @@ export class GameScene extends Phaser.Scene {
         const aliveEnemies = this.enemies.countActive(true);
         if (!allSpawned || aliveEnemies > 0) return;
         this.isWaveTransitioning = true;
-        if (this.currentWave >= 10) {
+        if (this.currentWave >= WAVES.length) {
             this.startFinalBoss();
             return;
         }
@@ -758,5 +808,98 @@ export class GameScene extends Phaser.Scene {
         this.enemies.add(boss);
         this.events.emit('boss-spawned');
         this.emitUIUpdate();
+    }
+
+    private buyTowerSlot(slot: {x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics}) {
+        if (slot.unlocked || this.isGameOver || this.isPaused) return;
+        if (this.gold < slot.cost) return;
+        this.gold -= slot.cost;
+        slot.unlocked = true;
+        slot.graphics?.destroy();
+        slot.graphics = undefined;
+        this.towerSlots.push({
+            x: slot.x,
+            y: slot.y
+        });
+
+        const g = this.add.graphics();
+        g.fillStyle(CONFIG.COLORS.SLOT, 1);
+        g.fillRect(slot.x - 25, slot.y - 25, 50, 50);
+        g.lineStyle(3, CONFIG.COLORS.TOWER, 1);
+        g.strokeRect(slot.x - 25, slot.y - 25, 50, 50);
+        g.fillStyle(0x9BE8F5, 1);
+        g.fillRect(slot.x - 3, slot.y - 3, 6, 6);
+        g.setDepth(1);
+        this.showFloatingGold(-slot.cost, slot.x, slot.y - 35);
+        this.closeBuildMenu();
+        this.emitUIUpdate();
+    }
+
+    private openLockedSlotMenu(slot: {x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics}) {
+        this.closeBuildMenu();
+        const menuWidth = 340;
+        const menuHeight = 180;
+        const cx = CONFIG.WIDTH / 2;
+        const cy = CONFIG.HEIGHT / 2;
+        const affordable = this.gold >= slot.cost;
+        const container = this.add.container(0, 0);
+        container.setDepth(250);
+        const backdrop = this.add.rectangle(cx, cy, CONFIG.WIDTH, CONFIG.HEIGHT, 0x000000, 0.55).setInteractive();
+        backdrop.on('pointerdown', () => this.closeBuildMenu());
+        container.add(backdrop);
+
+        const panel = this.add.graphics();
+        panel.fillStyle(0x171A2B, 1);
+        panel.fillRect(cx - menuWidth / 2, cy - menuHeight / 2, menuWidth, menuHeight);
+        panel.lineStyle(4, 0xFFD166, 1);
+        panel.strokeRect(cx - menuWidth / 2, cy - menuHeight / 2, menuWidth, menuHeight);
+        container.add(panel);
+
+        const title = this.add.text(
+            cx, cy - 55,
+            'ЗАКРЫТЫЙ СЛОТ',
+            {
+                fontSize: '22px',
+                color: '#FFD166',
+                fontStyle: 'bold'
+            }
+        ).setOrigin(0.5);
+        const description = this.add.text(
+            cx, cy - 18,
+            `Откройте дополнительное место для башни.\nСтоимость: ${slot.cost} GOLD`,
+            {
+                fontSize: '14px',
+                color: '#FFFFFF',
+                align: 'center'
+            }
+        ).setOrigin(0.5);
+        container.add([title, description]);
+        const buttonY = cy + 42;
+        const button = this.add.graphics();
+        button.fillStyle(affordable ? 0x245B48 : 0x353545, 1);
+        button.fillRect(cx - 135, buttonY - 19, 270, 40);
+        button.lineStyle(2, affordable ? 0x06D6A0 : 0x555555, 1);
+        button.strokeRect(cx - 135, buttonY - 19, 270, 40);
+        container.add(button);
+
+        const label = this.add.text(
+            cx, buttonY, affordable
+                ? `КУПИТЬ СЛОТ - ${slot.cost} GOLD`
+                : 'НЕДОСТАТОЧНО ЗОЛОТА',
+            {
+                fontSize: '14px',
+                color: affordable ? '#FFFFFF' : '#888888',
+                fontStyle: 'bold'
+            }
+        ).setOrigin(0.5);
+        container.add(label);
+        if (affordable) {
+            const hitArea = this.add.rectangle(cx, buttonY, 270, 40, 0xffffff, 0).setInteractive({ useHandCursor: true });
+            hitArea.on('pointerdown', () => {
+                this.buyTowerSlot(slot);
+            });
+            container.add(hitArea);
+        }
+        this.buildMenu = container;
     }
 }

@@ -6,10 +6,10 @@ export const CONFIG = {
 
     // Экономика
     START_GOLD: 150,
-    START_HP: 5,
+    START_HP: 10,
     GOLD_PER_KILL: 15,
     TOWER_COST: 50,
-    MAX_TOWER_LEVEL: 5,
+    MAX_TOWER_LEVEL: 7,
 
     // Базовый враг
     ENEMY_HP: 100,
@@ -20,10 +20,10 @@ export const CONFIG = {
     WAVE_DELAY: 0,
 
     // Финальный босс
-    BOSS_HP: 5000,
+    BOSS_HP: 20000,
     BOSS_SPEED: 42,
     BOSS_SCALE: 2.2,
-    BOSS_REWARD: 250,
+    BOSS_REWARD: 1000,
 
     COLORS: {
         BG: 0x2d2d44,
@@ -113,7 +113,22 @@ export const WAVES: WaveDefinition[] = [
     { normal: 2, fast: 5, armored: 4, tank: 4, elite: 0 },
     { normal: 3, fast: 5, armored: 5, tank: 4, elite: 2 },
     { normal: 0, fast: 5, armored: 6, tank: 5, elite: 3 },
-    { normal: 0, fast: 5, armored: 5, tank: 5, elite: 6 }
+    { normal: 0, fast: 5, armored: 5, tank: 5, elite: 6 },
+    { normal: 5, fast: 6, armored: 6, tank: 4, elite: 3 },
+    { normal: 4, fast: 7, armored: 6, tank: 5, elite: 4 },
+    { normal: 3, fast: 8, armored: 7, tank: 5, elite: 5 },
+    { normal: 2, fast: 8, armored: 8, tank: 6, elite: 5 },
+    { normal: 2, fast: 9, armored: 8, tank: 7, elite: 6 },
+    { normal: 0, fast: 10, armored: 8, tank: 8, elite: 7 },
+    { normal: 0, fast: 10, armored: 10, tank: 8, elite: 8 },
+    { normal: 0, fast: 12, armored: 10, tank: 9, elite: 8 },
+    { normal: 0, fast: 12, armored: 11, tank: 10, elite: 9 },
+    { normal: 0, fast: 13, armored: 12, tank: 10, elite: 10 },
+    { normal: 0, fast: 14, armored: 12, tank: 11, elite: 11 },
+    { normal: 0, fast: 14, armored: 14, tank: 12, elite: 12 },
+    { normal: 0, fast: 15, armored: 15, tank: 13, elite: 13 },
+    { normal: 0, fast: 16, armored: 16, tank: 14, elite: 14 },
+    { normal: 0, fast: 18, armored: 18, tank: 16, elite: 16 }
 ];
 
 export const ENEMY_STATS: Record<EnemyKind, {

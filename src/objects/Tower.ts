@@ -52,15 +52,15 @@ export class Tower extends Phaser.GameObjects.Sprite {
     // Текущие характеристики с учетом уровня
     public getStats(): TowerStats {
         const base = TOWER_TYPES[this.type];
-        const damageMultiplier = 1 + (this.level - 1) * 0.5;
-        const rangeMultiplier = 1 + (this.level - 1) * 0.1;
-        const fireRateMultiplier = 1 - (this.level - 1) * 0.1;
+        const damageMultiplier = 1 + (this.level - 1) * 0.45;
+        const rangeMultiplier = 1 + (this.level - 1) * 0.08;
+        const fireRateMultiplier = 1 - (this.level - 1) * 0.07;
 
         return {
             ...base,
             damage: Math.floor(base.damage * damageMultiplier),
             range: Math.floor(base.range * rangeMultiplier),
-            fireRate: Math.max(1, Math.floor(base.fireRate * fireRateMultiplier))
+            fireRate: Math.max(250, Math.floor(base.fireRate * fireRateMultiplier))
         };
     }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CONFIG } from '../config';
+import { CONFIG, WAVES } from '../config';
 
 export class UIScene extends Phaser.Scene {
     private goldText!: Phaser.GameObjects.Text;
@@ -26,7 +26,7 @@ export class UIScene extends Phaser.Scene {
         this.goldText = this.add.text(16, 16, `💰 ${CONFIG.START_GOLD}`, style);
         this.hpText = this.add.text(16, 56, `❤️ ${CONFIG.START_HP}`, style);
         this.waveText = this.add.text(CONFIG.WIDTH - 16, 16,
-            'ВОЛНА 1 / 10',
+            `ВОЛНА 1 / ${WAVES.length}`,
             {...style, color: '#ffd166'}
         ).setOrigin(1, 0);
 
@@ -90,7 +90,7 @@ export class UIScene extends Phaser.Scene {
 
         this.goldText.setText(`💰 ${gold}`);
         this.hpText.setText(`❤️ ${hp}`);
-        this.waveText.setText(`ВОЛНА ${wave} / 10`);
+        this.waveText.setText(`ВОЛНА ${wave} / ${WAVES.length}`);
     }
 
     // --- Контекстные подсказки по ходу игры ---
@@ -117,10 +117,10 @@ export class UIScene extends Phaser.Scene {
     }
 
     private showWaveTip(wave: number) {
-        if (wave === 2 || wave === 10) {
+        if (wave === 2 || wave === 25) {
             this.showTutorialTip(
                 `Началась волна ${wave}!`,
-                wave === 10
+                wave === 25
                     ? 'Последняя волна! Уничтожьте всех врагов, чтобы вызвать финального босса.'
                     : 'Враги становятся сильнее. Подумайте об улучшении своих башен и подготовьтесь к следующей атаке.'
             );
@@ -191,7 +191,7 @@ export class UIScene extends Phaser.Scene {
 
     // --- Конец игры ---
 
-    private showGameOver(spawned: number) {
+    private showGameOver() {
         this.createOverlay(
             'ИГРА ОКОНЧЕНА',
             '#ef476f',
