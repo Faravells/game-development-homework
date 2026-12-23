@@ -8,7 +8,10 @@
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run build:github",
+    "build:github": "tsc --noEmit && vite build --mode github",
+    "build:yandex": "tsc --noEmit && vite build --mode yandex",
+    "build:vk": "tsc --noEmit && vite build --mode vk",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit"
   },

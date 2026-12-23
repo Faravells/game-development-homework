@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Build and Deploy Game
 
 on:
   push:
@@ -15,8 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-yandex:
+    name: Build Yandex Games
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -25,27 +27,93 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Typecheck and build
-        run: npm run build
+      - name: Build
+        run: npm run build:yandex
+
+      - name: Create Yandex ZIP
+        run: |
+          cd dist
+          zip -r ../yandex-build.zip .
+
+      - name: Upload Yandex artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yandex-games-build
+          path: yandex-build.zip
+
+  build-vk:
+    name: Build VK Games
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        run: npm run build:vk
+
+      - name: Create VK ZIP
+        run: |
+          cd dist
+          zip -r ../vk-build.zip .
+
+      - name: Upload VK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vk-games-build
+          path: |
+            vk-build.zip
+            dist/
+
+  build-github:
+    name: Build GitHub Pages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        run: npm run build:github
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
   deploy:
-    needs: build
+    needs: build-github
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
