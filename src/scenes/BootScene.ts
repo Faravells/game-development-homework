@@ -7,6 +7,7 @@ export class BootScene extends Phaser.Scene {
 
     create() {
         this.createEnemyTexture();
+        this.createEnemyVariantTextures();
         this.createTowerTexture();
         this.createIceTowerTexture();
         this.createFireTowerTexture();
@@ -51,6 +52,70 @@ export class BootScene extends Phaser.Scene {
 
         g.generateTexture('enemy', 32, 32);
         g.destroy();
+    }
+
+    private createEnemyVariantTextures() {
+        const variants = [
+            {
+                key: 'enemy_normal',
+                body: 0xE85D75,
+                shadow: 0xA83250
+            },
+            {
+                key: 'enemy_fast',
+                body: 0xffff66,
+                shadow: 0xb38b20
+            },
+            {
+                key: 'enemy_armored',
+                body: 0x90a4ae,
+                shadow: 0x455a64
+            },
+            {
+                key: 'enemy_tank',
+                body: 0x9c6644,
+                shadow: 0x593722
+            },
+            {
+                key: 'enemy_elite',
+                body: 0xb388ff,
+                shadow: 0x633bb5
+            },
+            {
+                key: 'enemy_boss',
+                body: 0x9b30ff,
+                shadow: 0x401080
+            }
+        ];
+
+        variants.forEach(variant => {
+            const g = this.add.graphics();
+
+            g.fillStyle(variant.shadow);
+            g.fillRect(4, 10, 24, 20);
+            g.fillRect(8, 26, 16, 4);
+
+            g.fillStyle(variant.body);
+            g.fillRect(8, 4, 16, 20);
+            g.fillRect(4, 10, 24, 14);
+
+            // Глаза
+            g.fillStyle(0xffffff);
+            g.fillRect(8, 12, 5, 5);
+            g.fillRect(19, 12, 5, 5);
+
+            g.fillStyle(0x171A2B);
+            g.fillRect(10, 13, 2, 3);
+            g.fillRect(20, 13, 2, 3);
+
+            // Ножки
+            g.fillStyle(variant.shadow);
+            g.fillRect(7, 27, 5, 5);
+            g.fillRect(20, 27, 5, 5);
+
+            g.generateTexture(variant.key, 32, 32);
+            g.destroy();
+        });
     }
 
     // Башня: голубая защитная башня 32x32

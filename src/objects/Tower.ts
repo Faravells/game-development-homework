@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TowerType, TOWER_TYPES, TowerStats } from '../config';
+import { TowerType, TOWER_TYPES, TowerStats, CONFIG } from '../config';
 import { Enemy } from './Enemy';
 import { Bullet } from './Bullet';
 
@@ -52,41 +52,28 @@ export class Tower extends Phaser.GameObjects.Sprite {
     // Текущие характеристики с учетом уровня
     public getStats(): TowerStats {
         const base = TOWER_TYPES[this.type];
-
-        const damageMultiplier = this.level === 1
-            ? 1
-            : this.level === 2 ? 1.5 : 2;
-
-        const rangeMultiplier = this.level === 1
-            ? 1
-            : this.level === 2 ? 1.1 : 1.2;
-
-        const fireRateMultiplier = this.level === 1
-            ? 1
-            : this.level === 2 ? 0.9 : 0.8;
+        const damageMultiplier = 1 + (this.level - 1) * 0.5;
+        const rangeMultiplier = 1 + (this.level - 1) * 0.1;
+        const fireRateMultiplier = 1 - (this.level - 1) * 0.1;
 
         return {
             ...base,
             damage: Math.floor(base.damage * damageMultiplier),
             range: Math.floor(base.range * rangeMultiplier),
-            fireRate: Math.floor(base.fireRate * fireRateMultiplier)
+            fireRate: Math.max(1, Math.floor(base.fireRate * fireRateMultiplier))
         };
     }
 
     // Стоимость следующего улучшения
     public getUpgradeCost(): number {
-        if (this.level >= 3) return 0;
-
+        if (this.level >= CONFIG.MAX_TOWER_LEVEL) return 0;
         const baseCost = TOWER_TYPES[this.type].cost;
-
-        return this.level === 1
-            ? Math.ceil(baseCost * 0.5)
-            : baseCost;
+        return Math.ceil(baseCost * 0.5 * this.level);
     }
 
     // Улучшение башни
     public upgrade(): boolean {
-        if (this.level >= 3 || !this.active) return false;
+        if (this.level >= CONFIG.MAX_TOWER_LEVEL || !this.active) return false;
 
         const cost = this.getUpgradeCost();
         this.level++;
@@ -116,28 +103,28 @@ export class Tower extends Phaser.GameObjects.Sprite {
 
         if (time < this.lastFired + stats.fireRate) return;
 
-        // Ищем ближайшего врага в радиусе
-        let closestEnemy: Enemy | null = null;
-        let minDistance = stats.range;
+        // Ищем наиболее продвинувшегося врага в радиусе
+        let target: Enemy | null = null;
+        let maxProgress = -1;
 
         enemies.getChildren().forEach(obj => {
             const enemy = obj as Enemy;
-
             if (!enemy.active) return;
-
             const dist = Phaser.Math.Distance.Between(
                 this.x, this.y,
                 enemy.x, enemy.y
             );
 
-            if (dist < minDistance) {
-                minDistance = dist;
-                closestEnemy = enemy;
+            if (dist > stats.range) return;
+            const progress = enemy.pathProgress;
+            if (progress > maxProgress) {
+                maxProgress = progress;
+                target = enemy;
             }
         });
 
-        if (closestEnemy) {
-            this.shoot(closestEnemy, bullets);
+        if (target) {
+            this.shoot(target, bullets);
             this.lastFired = time;
 
             // Анимация поворота/отдачи

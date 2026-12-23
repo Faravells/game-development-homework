@@ -9,22 +9,22 @@ export const CONFIG = {
     START_HP: 5,
     GOLD_PER_KILL: 15,
     TOWER_COST: 50,
+    MAX_TOWER_LEVEL: 5,
 
-    // Враг
+    // Базовый враг
     ENEMY_HP: 100,
     ENEMY_SPEED: 60, // пикселей в секунду
-    ENEMY_SPAWN_DELAY: 1500, // мс
+    ENEMY_SPAWN_DELAY: 1200, // мс
 
-    // Игровой режим
-    TOTAL_ENEMIES: 50,
+    // Интервал между волнами
+    WAVE_DELAY: 0,
 
-    // Фаза 2
-    PHASE2_KILL_THRESHOLD: 25,
-    ENEMY_HP_PHASE2: 150,
-    ENEMY_SPEED_PHASE2: 70,
-    ENEMY_TINT_PHASE2: 0xffaa00, // оранжевый
+    // Финальный босс
+    BOSS_HP: 5000,
+    BOSS_SPEED: 42,
+    BOSS_SCALE: 2.2,
+    BOSS_REWARD: 250,
 
-    // Цвета (hex)
     COLORS: {
         BG: 0x2d2d44,
         PATH: 0x4a4a6a,
@@ -90,5 +90,60 @@ export const TOWER_TYPES: Record<TowerType, TowerStats> = {
         fireRate: 1200,
         color: 0xD6B4FF,
         chainCount: 3
+    }
+};
+
+export type EnemyKind = 'normal' | 'fast' | 'armored' | 'tank' | 'elite';
+
+export interface WaveDefinition {
+    normal: number;
+    fast: number;
+    armored: number;
+    tank: number;
+    elite: number;
+}
+
+export const WAVES: WaveDefinition[] = [
+    { normal: 10, fast: 0, armored: 0, tank: 0, elite: 0 },
+    { normal: 7, fast: 5, armored: 0, tank: 0, elite: 0 },
+    { normal: 5, fast: 5, armored: 3, tank: 0, elite: 0 },
+    { normal: 5, fast: 4, armored: 5, tank: 0, elite: 0 },
+    { normal: 4, fast: 5, armored: 3, tank: 2, elite: 0 },
+    { normal: 3, fast: 5, armored: 5, tank: 2, elite: 0 },
+    { normal: 2, fast: 5, armored: 4, tank: 4, elite: 0 },
+    { normal: 3, fast: 5, armored: 5, tank: 4, elite: 2 },
+    { normal: 0, fast: 5, armored: 6, tank: 5, elite: 3 },
+    { normal: 0, fast: 5, armored: 5, tank: 5, elite: 6 }
+];
+
+export const ENEMY_STATS: Record<EnemyKind, {
+    hp: number;
+    speed: number;
+    tint: number;
+}> = {
+    normal: {
+        hp: 100,
+        speed: 60,
+        tint: 0xef476f
+    },
+    fast: {
+        hp: 65,
+        speed: 115,
+        tint: 0xffd166
+    },
+    armored: {
+        hp: 260,
+        speed: 42,
+        tint: 0x78909c
+    },
+    tank: {
+        hp: 550,
+        speed: 30,
+        tint: 0x9c6644
+    },
+    elite: {
+        hp: 400,
+        speed: 90,
+        tint: 0xb388ff
     }
 };

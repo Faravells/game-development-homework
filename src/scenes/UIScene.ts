@@ -4,7 +4,7 @@ import { CONFIG } from '../config';
 export class UIScene extends Phaser.Scene {
     private goldText!: Phaser.GameObjects.Text;
     private hpText!: Phaser.GameObjects.Text;
-    private enemiesText!: Phaser.GameObjects.Text;
+    private waveText!: Phaser.GameObjects.Text;
     private lastGold: number = CONFIG.START_GOLD;
     private pauseOverlay?: Phaser.GameObjects.Container;
     private tutorialOverlay?: Phaser.GameObjects.Container;
@@ -25,10 +25,9 @@ export class UIScene extends Phaser.Scene {
 
         this.goldText = this.add.text(16, 16, `💰 ${CONFIG.START_GOLD}`, style);
         this.hpText = this.add.text(16, 56, `❤️ ${CONFIG.START_HP}`, style);
-        this.enemiesText = this.add.text(
-            CONFIG.WIDTH - 16, 16,
-            `👾 Осталось: ${CONFIG.TOTAL_ENEMIES}`,
-            style
+        this.waveText = this.add.text(CONFIG.WIDTH - 16, 16,
+            'ВОЛНА 1 / 10',
+            {...style, color: '#ffd166'}
         ).setOrigin(1, 0);
 
         const gameScene = this.scene.get('GameScene');
@@ -40,7 +39,7 @@ export class UIScene extends Phaser.Scene {
         gameScene.events.on('tutorial-tower-built', this.showTowerTip, this);
         gameScene.events.on('tutorial-first-kill', this.showKillTip, this);
         gameScene.events.on('tutorial-leak', this.showLeakTip, this);
-        gameScene.events.on('phase2', this.showPhase2Tip, this);
+        gameScene.events.on('wave-start', this.showWaveTip, this);
 
         this.time.delayedCall(250, () => this.showTutorialTip(
             'Цель игры',
@@ -50,7 +49,7 @@ export class UIScene extends Phaser.Scene {
     
     shutdown() {
         const gameScene = this.scene.get('GameScene');
-        if (gameScene && gameScene.events) {
+        if (gameScene?.events) {
             gameScene.events.off('update-ui', this.updateUI, this);
             gameScene.events.off('game-over', this.showGameOver, this);
             gameScene.events.off('victory', this.showVictory, this);
@@ -59,21 +58,20 @@ export class UIScene extends Phaser.Scene {
             gameScene.events.off('tutorial-tower-built', this.showTowerTip, this);
             gameScene.events.off('tutorial-first-kill', this.showKillTip, this);
             gameScene.events.off('tutorial-leak', this.showLeakTip, this);
-            gameScene.events.off('phase2', this.showPhase2Tip, this);
+            gameScene.events.off('wave-start', this.showWaveTip, this);
         }
         this.tutorialTimer?.remove(false);
         this.tutorialOverlay?.destroy(true);
     }
 
-    private updateUI(gold: number, hp: number, enemiesLeft: number) {
-        if (!this.goldText || !this.goldText.scene) return;
-        if (!this.hpText || !this.hpText.scene) return;
-        if (!this.enemiesText || !this.enemiesText.scene) return;
+    private updateUI(gold: number, hp: number, wave: number) {
+        if (!this.goldText?.scene) return;
+        if (!this.hpText?.scene) return;
+        if (!this.waveText?.scene) return;
 
         if (gold !== this.lastGold) {
             const diff = gold - this.lastGold;
             const flashColor = diff > 0 ? '#06d6a0' : '#ef476f';
-            const originalColor = CONFIG.COLORS.TEXT;
 
             this.goldText.setColor(flashColor);
             this.tweens.add({
@@ -83,7 +81,7 @@ export class UIScene extends Phaser.Scene {
                 yoyo: true,
                 ease: 'Quad.easeOut',
                 onComplete: () => {
-                    this.goldText.setColor(originalColor);
+                    this.goldText.setColor(CONFIG.COLORS.TEXT);
                     this.goldText.setScale(1);
                 }
             });
@@ -92,7 +90,7 @@ export class UIScene extends Phaser.Scene {
 
         this.goldText.setText(`💰 ${gold}`);
         this.hpText.setText(`❤️ ${hp}`);
-        this.enemiesText.setText(`👾 Осталось: ${Math.max(0, enemiesLeft)}`);
+        this.waveText.setText(`ВОЛНА ${wave} / 10`);
     }
 
     // --- Контекстные подсказки по ходу игры ---
@@ -114,15 +112,19 @@ export class UIScene extends Phaser.Scene {
     private showLeakTip() {
         this.showTutorialTip(
             'Враг достиг кристалла',
-            'Каждый пропущенный враг отнимает 1 жизнь. Не оставляйте дорожку без защиты.'
+            'Каждый пропущенный враг отнимает 1 жизнь. Не оставляйте дорожку без защиты!'
         );
     }
 
-    private showPhase2Tip() {
-        this.showTutorialTip(
-            'Вторая фаза!',
-            'После первых 25 врагов появляются более сильные: у них больше здоровья и выше скорость.'
-        );
+    private showWaveTip(wave: number) {
+        if (wave === 2 || wave === 10) {
+            this.showTutorialTip(
+                `Началась волна ${wave}!`,
+                wave === 10
+                    ? 'Последняя волна! Уничтожьте всех врагов, чтобы вызвать финального босса.'
+                    : 'Враги становятся сильнее. Подумайте об улучшении своих башен и подготовьтесь к следующей атаке.'
+            );
+        }
     }
 
     private showTutorialTip(title: string, message: string) {
@@ -187,11 +189,13 @@ export class UIScene extends Phaser.Scene {
         this.pauseOverlay = undefined;
     }
 
+    // --- Конец игры ---
+
     private showGameOver(spawned: number) {
         this.createOverlay(
             'ИГРА ОКОНЧЕНА',
             '#ef476f',
-            `Уничтожено врагов: ${spawned - this.getAliveCount()}`
+            `Кристалл уничтожен! Попробуйте ещё раз.`
         );
     }
 
@@ -199,13 +203,8 @@ export class UIScene extends Phaser.Scene {
         this.createOverlay(
             'ПОБЕДА!',
             '#06d6a0',
-            `Все ${CONFIG.TOTAL_ENEMIES} врагов уничтожены! Осталось HP: ${hpLeft}`
+            `Финальный босс уничтожен! Осталось HP: ${hpLeft}`
         );
-    }
-
-    private getAliveCount(): number {
-        const gameScene = this.scene.get('GameScene') as any;
-        return gameScene.enemies ? gameScene.enemies.countActive(true) : 0;
     }
 
     private createOverlay(title: string, titleColor: string, subtitle: string) {

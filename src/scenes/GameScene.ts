@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CONFIG, TowerType, TOWER_TYPES } from '../config';
+import { CONFIG, TowerType, TOWER_TYPES, EnemyKind, WAVES, ENEMY_STATS } from '../config';
 import { Enemy } from '../objects/Enemy';
 import { Tower } from '../objects/Tower';
 import { track } from '../analytics';
@@ -12,11 +12,15 @@ export class GameScene extends Phaser.Scene {
     public gold!: number;
     public hp!: number;
 
-    private spawnedCount!: number;
-    private killedCount!: number;
+    private currentWave = 0;
+    private waveEnemies: EnemyKind[] = [];
+    private waveSpawnIndex = 0;
+    private isWaveTransitioning = false;
+    private isBossPhase = false;
+    private bossWarningShown = false;
+    private shownFirstKillTip = false;
     private isGameOver!: boolean;
     private isPaused!: boolean;
-    private isPhase2!: boolean;
     private shownLeakTip: boolean = false;
     private buildMenu?: Phaser.GameObjects.Container;
     private selectedSlot?: { x: number; y: number };
@@ -24,7 +28,7 @@ export class GameScene extends Phaser.Scene {
 
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
-    private spawnTimer!: Phaser.Time.TimerEvent;
+    private spawnTimer?: Phaser.Time.TimerEvent;
 
     private runId = '';
 
@@ -35,11 +39,15 @@ export class GameScene extends Phaser.Scene {
     init() {
         this.gold = CONFIG.START_GOLD;
         this.hp = CONFIG.START_HP;
-        this.spawnedCount = 0;
-        this.killedCount = 0;
+        this.currentWave = 0;
+        this.waveEnemies = [];
+        this.waveSpawnIndex = 0;
         this.isGameOver = false;
         this.isPaused = false;
-        this.isPhase2 = false;
+        this.isWaveTransitioning = false;
+        this.isBossPhase = false;
+        this.bossWarningShown = false;
+        this.shownFirstKillTip = false;
         this.shownLeakTip = false;
     }
 
@@ -57,18 +65,10 @@ export class GameScene extends Phaser.Scene {
 
         this.input.keyboard!.on('keydown-ESC', this.togglePause, this);
 
-        // Cпавн — только если есть ещё враги
-        this.spawnTimer = this.time.addEvent({
-            delay: CONFIG.ENEMY_SPAWN_DELAY,
-            callback: this.trySpawnEnemy,
-            callbackScope: this,
-            loop: true
+        this.time.delayedCall(500, () => {
+            this.startWave(1);
         });
-
-        this.time.delayedCall(0, () => {
-            this.trySpawnEnemy();
-            this.emitUIUpdate()
-        });
+        this.emitUIUpdate();
 
         this.runId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
         track('game_start', { run_id: this.runId });
@@ -111,36 +111,6 @@ export class GameScene extends Phaser.Scene {
             this.physics.world.resume();
             this.events.emit('resumed');
         }
-    }
-
-    // --- Фаза 2 ---
-
-    private startPhase2() {
-        if (this.isGameOver || this.isPaused || this.isPhase2) return;
-        this.isPhase2 = true;
-
-        const label = this.add.text(
-            CONFIG.WIDTH / 2,
-            CONFIG.HEIGHT / 2,
-            'Фаза 2',
-            {
-                fontSize: '96px',
-                color: '#ff6600',
-                fontStyle: 'bold',
-                stroke: '#000000',
-                strokeThickness: 8
-            }
-        ).setOrigin(0.5).setDepth(180).setAlpha(1);
-
-        this.tweens.add({
-            targets: label,
-            alpha: 0,
-            duration: 3000,
-            ease: 'Linear',
-            onComplete: () => label.destroy()
-        });
-
-        this.events.emit('phase2');
     }
 
     // --- Карта ---
@@ -409,7 +379,7 @@ export class GameScene extends Phaser.Scene {
         const preview = this.add.image(cx - 115, cy - 65, tower.texture.key).setScale(1.5);
         container.add(preview);
 
-        const levelText = this.add.text(cx - 65, cy - 90, `УРОВЕНЬ ${tower.level} / 3`, {
+        const levelText = this.add.text(cx - 65, cy - 90, `УРОВЕНЬ ${tower.level} / ${CONFIG.MAX_TOWER_LEVEL}`, {
             fontSize: '17px',
             color: '#FFD166',
             fontStyle: 'bold'
@@ -435,7 +405,7 @@ export class GameScene extends Phaser.Scene {
         container.add([levelText, description]);
 
         const upgradeCost = tower.getUpgradeCost();
-        const canUpgrade = tower.level < 3;
+        const canUpgrade = tower.level < CONFIG.MAX_TOWER_LEVEL;
         const affordable = canUpgrade && this.gold >= upgradeCost;
         const upgradeY = cy + 25;
 
@@ -463,7 +433,7 @@ export class GameScene extends Phaser.Scene {
                 .setInteractive({ useHandCursor: true });
 
             hitArea.on('pointerdown', () => {
-                if (!tower.active || tower.level >= 3) return;
+                if (!tower.active || tower.level >= CONFIG.MAX_TOWER_LEVEL) return;
 
                 const cost = tower.getUpgradeCost();
                 if (this.gold < cost) return;
@@ -525,28 +495,29 @@ export class GameScene extends Phaser.Scene {
         }
     }
 
-     private trySpawnEnemy() {
-        if (this.isGameOver || this.isPaused) return;
-        if (this.spawnedCount >= CONFIG.TOTAL_ENEMIES) {
-            this.spawnTimer.destroy();
-            this.checkVictory();
+    private trySpawnEnemy() {
+        if (this.isGameOver || this.isPaused || this.isBossPhase) return;
+        if (this.waveSpawnIndex >= this.waveEnemies.length) {
+            this.spawnTimer?.remove(false);
+            this.spawnTimer = undefined;
+            this.checkWaveCompletion();
             return;
         }
 
-        const opts = this.isPhase2
-            ? {
-                hp: CONFIG.ENEMY_HP_PHASE2,
-                speed: CONFIG.ENEMY_SPEED_PHASE2,
-                tint: CONFIG.ENEMY_TINT_PHASE2
-            }
-            : undefined;
+        const kind = this.waveEnemies[this.waveSpawnIndex];
+        const stats = ENEMY_STATS[kind];
 
-        const enemy = new Enemy(this, this.pathPoints, opts);
+        // С каждым раундом враги постепенно становятся сильнее
+        const difficulty = 1 + (this.currentWave - 1) * 0.12;
+        const enemy = new Enemy(this, this.pathPoints, {
+            hp: Math.round(stats.hp * difficulty),
+            speed: stats.speed * (1 + (this.currentWave - 1) * 0.025),
+            tint: stats.tint,
+            texture: `enemy_${kind}`,
+            reward: CONFIG.GOLD_PER_KILL
+        });
         this.enemies.add(enemy);
-        this.spawnedCount++;
-        if (!this.isPhase2 && this.spawnedCount >= CONFIG.PHASE2_KILL_THRESHOLD) {
-            this.startPhase2();
-        }
+        this.waveSpawnIndex++;
         this.emitUIUpdate();
     }
 
@@ -570,8 +541,17 @@ export class GameScene extends Phaser.Scene {
         if (this.hp <= 0) {
             this.gameOver();
         } else {
-            this.checkVictory();
+            this.checkWaveCompletion();
         }
+    }
+
+    // Босс достиг кристалла — мгновенное поражение
+    public bossReachedEnd(boss: Enemy) {
+        if (this.isGameOver) return;
+        boss.destroy();
+        this.hp = 0;
+        this.emitUIUpdate();
+        this.gameOver();
     }
 
     // Вызывается, когда враг убит
@@ -580,54 +560,39 @@ export class GameScene extends Phaser.Scene {
 
         const x = enemy.x;
         const y = enemy.y;
-        this.gold += CONFIG.GOLD_PER_KILL;
-        this.refreshBuildMenu();
+        this.gold += enemy.reward;
         enemy.destroy();
-        this.showFloatingGold(CONFIG.GOLD_PER_KILL, x, y);
-        this.emitUIUpdate();
-
-        this.killedCount++;
-        if (this.killedCount === 1) {
+        if (!this.shownFirstKillTip) {
+            this.shownFirstKillTip = true;
             this.events.emit('tutorial-first-kill');
         }
-
-        this.checkVictory();
+        this.showFloatingGold(enemy.reward, x, y);
+        this.refreshBuildMenu();
+        this.emitUIUpdate();
+        this.checkWaveCompletion();
     }
 
-    private checkVictory() {
-        if (this.isGameOver) return;
+    // Финальный босс уничтожен — победа
+    public bossKilled(boss: Enemy) {
+        if (this.isPaused || this.isGameOver) return;
 
-        const aliveEnemies = this.enemies.countActive(true);
-        const allSpawned = this.spawnedCount >= CONFIG.TOTAL_ENEMIES;
-
-        if (allSpawned && aliveEnemies === 0) {
-            this.victory();
-        }
+        const x = boss.x;
+        const y = boss.y;
+        boss.destroy();
+        this.gold += boss.reward;
+        this.showFloatingGold(boss.reward, x, y);
+        this.emitUIUpdate();
+        this.victory();
     }
 
     private victory() {
         if (this.isGameOver) return;
         this.isGameOver = true;
-        this.spawnTimer.destroy();
+        this.spawnTimer?.remove(false);
+        this.spawnTimer = undefined;
         this.enemies.clear(true, true);
         this.bullets.clear(true, true);
         this.events.emit('victory', this.hp);
-    }
-
-    private flashMessage(text: string) {
-        const msg = this.add.text(CONFIG.WIDTH / 2, 50, text, {
-            fontSize: '24px',
-            color: '#ef476f',
-            fontStyle: 'bold'
-        }).setOrigin(0.5).setDepth(100);
-
-        this.tweens.add({
-            targets: msg,
-            alpha: 0,
-            y: 20,
-            duration: 1200,
-            onComplete: () => msg.destroy()
-        });
     }
 
     private showFloatingGold(amount: number, x: number, y: number) {
@@ -657,15 +622,16 @@ export class GameScene extends Phaser.Scene {
     private gameOver() {
         if (this.isGameOver) return;
         this.isGameOver = true;
-        this.spawnTimer.destroy();
-        this.events.emit('game-over', this.spawnedCount);
+        this.spawnTimer?.remove(false);
+        this.spawnTimer = undefined;
+        this.enemies.clear(true, true);
+        this.bullets.clear(true, true);
+        this.events.emit('game-over');
     }
 
     // Универсальный метод обновления UI
     private emitUIUpdate() {
-        const alive = this.enemies.countActive(true);
-        const remaining = CONFIG.TOTAL_ENEMIES - this.spawnedCount + alive;
-        this.events.emit('update-ui', this.gold, this.hp, remaining);
+        this.events.emit( 'update-ui', this.gold, this.hp, this.currentWave);
     }
 
     private refreshBuildMenu() {
@@ -674,5 +640,123 @@ export class GameScene extends Phaser.Scene {
         }
         const slot = { ...this.selectedSlot };
         this.openBuildMenu(slot);
+    }
+
+    private startWave(wave: number) {
+        if (this.isGameOver || this.isBossPhase) return;
+        this.spawnTimer?.remove(false);
+        this.currentWave = wave;
+        this.waveSpawnIndex = 0;
+        this.isWaveTransitioning = false;
+
+        const definition = WAVES[wave - 1];
+        this.waveEnemies = [];
+        (Object.keys(definition) as EnemyKind[]).forEach(kind => {
+            for (let i = 0; i < definition[kind]; i++) {
+                this.waveEnemies.push(kind);
+            }
+        });
+
+        // Перемешиваем врагов, чтобы они появлялись вперемешку
+        Phaser.Utils.Array.Shuffle(this.waveEnemies);
+        this.showWaveMessage(`ВОЛНА ${wave}`);
+        this.emitUIUpdate();
+        this.events.emit('wave-start', wave);
+        this.spawnTimer = this.time.addEvent({
+            delay: CONFIG.ENEMY_SPAWN_DELAY,
+            callback: this.trySpawnEnemy,
+            callbackScope: this,
+            loop: true
+        });
+        this.trySpawnEnemy();
+    }
+
+    private showWaveMessage(message: string) {
+        const label = this.add.text(
+            CONFIG.WIDTH / 2,
+            CONFIG.HEIGHT / 2,
+            message,
+            {
+                fontSize: '64px',
+                color: '#ffd166',
+                fontStyle: 'bold',
+                stroke: '#000000',
+                strokeThickness: 8
+            }
+        ).setOrigin(0.5).setDepth(180);
+        this.tweens.add({
+            targets: label,
+            alpha: 0,
+            duration: 2200,
+            ease: 'Linear',
+            onComplete: () => label.destroy()
+        });
+    }
+
+    private checkWaveCompletion() {
+        if (this.isGameOver || this.isPaused || this.isWaveTransitioning || this.isBossPhase) {
+            return;
+        }
+        const allSpawned = this.waveSpawnIndex >= this.waveEnemies.length;
+        const aliveEnemies = this.enemies.countActive(true);
+        if (!allSpawned || aliveEnemies > 0) return;
+        this.isWaveTransitioning = true;
+        if (this.currentWave >= 10) {
+            this.startFinalBoss();
+            return;
+        }
+        this.time.delayedCall(CONFIG.WAVE_DELAY, () => {
+            if (this.isGameOver || this.isPaused) return;
+            this.startWave(this.currentWave + 1);
+        });
+    }
+
+    private startFinalBoss() {
+        if (this.isGameOver || this.bossWarningShown) return;
+        this.bossWarningShown = true;
+        this.isBossPhase = true;
+        const warning = this.add.text(
+            CONFIG.WIDTH / 2,
+            CONFIG.HEIGHT / 2,
+            'ВНИМАНИЕ, ФИНАЛЬНЫЙ БОСС!',
+            {
+                fontSize: '42px',
+                color: '#ff1744',
+                fontStyle: 'bold',
+                stroke: '#000000',
+                strokeThickness: 8,
+                align: 'center'
+            }
+        ).setOrigin(0.5).setDepth(200);
+
+        // Мигающее предупреждение
+        this.tweens.add({
+            targets: warning,
+            alpha: 0,
+            duration: 350,
+            yoyo: true,
+            repeat: 7,
+            onComplete: () => {
+                warning.destroy();
+                if (this.isGameOver) return;
+                this.spawnFinalBoss();
+            }
+        });
+    }
+
+    private spawnFinalBoss() {
+        if (this.isGameOver) return;
+        const boss = new Enemy(this, this.pathPoints, {
+            hp: CONFIG.BOSS_HP,
+            speed: CONFIG.BOSS_SPEED,
+            tint: 0x9b30ff,
+            texture: 'enemy_boss',
+            scale: CONFIG.BOSS_SCALE,
+            reward: CONFIG.BOSS_REWARD,
+            isBoss: true
+        });
+        this.enemies.add(boss);
+        this.events.emit('boss-spawned');
+        this.emitUIUpdate();
     }
 }
