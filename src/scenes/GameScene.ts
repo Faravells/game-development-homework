@@ -244,7 +244,7 @@ export class GameScene extends Phaser.Scene {
         this.closeBuildMenu();
         this.selectedSlot = slot;
 
-        const menuWidth = 340;
+        const menuWidth = 360;
         const menuHeight = 270;
         const cx = Phaser.Math.Clamp(slot.x, menuWidth / 2 + 10, CONFIG.WIDTH - menuWidth / 2 - 10);
         const cy = Phaser.Math.Clamp(slot.y - 175,  menuHeight / 2 + 10, CONFIG.HEIGHT - menuHeight / 2 - 10);
@@ -292,25 +292,23 @@ export class GameScene extends Phaser.Scene {
             const stats = TOWER_TYPES[type];
             const col = index % 2;
             const row = Math.floor(index / 2);
-            const x = cx - 78 + col * 156;
+            const x = cx - 84 + col * 166;
             const y = cy - 43 + row * 88;
             const affordable = this.gold >= stats.cost;
 
             const card = this.add.graphics();
             card.fillStyle(affordable ? 0x293650 : 0x171A2B, 1);
-            card.fillRect(x - 70, y - 34, 140, 72);
+            card.fillRect(x - 80, y - 34, 160, 72);
             card.lineStyle(2, affordable ? stats.color : 0x454545, 1);
-            card.strokeRect(x - 70, y - 34, 140, 72);
+            card.strokeRect(x - 80, y - 34, 160, 72);
             container.add(card);
 
             const towerPreview = this.add.image(
-                x - 43,
-                y - 3,
+                x - 43, y - 3,
                 type === 'basic' ? 'tower' : `tower_${type}`
             ).setScale(1.25);
             const name = this.add.text(
-                x - 20,
-                y - 23,
+                x - 20, y - 23,
                 stats.name,
                 {
                     fontSize: '12px',
@@ -319,8 +317,7 @@ export class GameScene extends Phaser.Scene {
                 }
             );
             const price = this.add.text(
-                x - 20,
-                y + 3,
+                x - 20, y + 3,
                 `${stats.cost} GOLD`,
                 {
                     fontSize: '12px',

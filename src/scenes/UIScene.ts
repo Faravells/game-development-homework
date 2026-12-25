@@ -203,7 +203,7 @@ export class UIScene extends Phaser.Scene {
         this.createOverlay(
             'ПОБЕДА!',
             '#06d6a0',
-            `Финальный босс уничтожен! Осталось HP: ${hpLeft}`
+            `Финальный босс уничтожен! Осталось здоровья кристалла: ${hpLeft}`
         );
     }
 
