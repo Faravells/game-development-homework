@@ -28,7 +28,8 @@ export class GameScene extends Phaser.Scene {
 
     private pathPoints: { x: number; y: number }[] = [];
     private towerSlots: { x: number; y: number }[] = [];
-    private lockedTowerSlots: { x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics }[] = [];
+    private lockedTowerSlots: { x: number; y: number; cost: number; unlocked: boolean;
+        graphics?: Phaser.GameObjects.Graphics; priceText?: Phaser.GameObjects.Text }[] = [];
     private spawnTimer?: Phaser.Time.TimerEvent;
     private reachedMilestones = new Set<number>();
     private runStartedAt = 0;
@@ -203,7 +204,7 @@ export class GameScene extends Phaser.Scene {
             g.fillCircle(slot.x, slot.y + 2, 2);
             g.setDepth(1);
             slot.graphics = g;
-            this.add.text(
+            slot.priceText = this.add.text(
                 slot.x,
                 slot.y + 36,
                 `${slot.cost} G`,
@@ -701,11 +702,21 @@ export class GameScene extends Phaser.Scene {
     }
 
     private refreshBuildMenu() {
-        if (!this.buildMenu || !this.selectedSlot || this.selectedTower) {
+        if (!this.buildMenu) return;
+
+        if (this.selectedTower) {
+            if (this.selectedTower.active) {
+                this.openTowerMenu(this.selectedTower);
+            } else {
+                this.closeBuildMenu();
+            }
             return;
         }
-        const slot = { ...this.selectedSlot };
-        this.openBuildMenu(slot);
+
+        if (this.selectedSlot) {
+            const slot = { ...this.selectedSlot };
+            this.openBuildMenu(slot);
+        }
     }
 
     private startWave(wave: number) {
@@ -835,17 +846,16 @@ export class GameScene extends Phaser.Scene {
         this.emitUIUpdate();
     }
 
-    private buyTowerSlot(slot: {x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics}) {
+    private buyTowerSlot(slot: {x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics; priceText?: Phaser.GameObjects.Text}) {
         if (slot.unlocked || this.isGameOver || this.isPaused) return;
         if (this.gold < slot.cost) return;
         this.gold -= slot.cost;
         slot.unlocked = true;
         slot.graphics?.destroy();
         slot.graphics = undefined;
-        this.towerSlots.push({
-            x: slot.x,
-            y: slot.y
-        });
+        slot.priceText?.destroy();
+        slot.priceText = undefined;
+        this.towerSlots.push({x: slot.x, y: slot.y});
 
         const g = this.add.graphics();
         g.fillStyle(CONFIG.COLORS.SLOT, 1);

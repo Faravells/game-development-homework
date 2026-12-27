@@ -9,6 +9,8 @@ export class Tower extends Phaser.GameObjects.Sprite {
     public readonly type: TowerType;
     public level = 1;
     public investedCost: number;
+    private baseScale = 1;
+    private scaleTween?: Phaser.Tweens.Tween;
 
     constructor(
         scene: Phaser.Scene,
@@ -26,6 +28,7 @@ export class Tower extends Phaser.GameObjects.Sprite {
 
         scene.add.existing(this);
         this.setDepth(2);
+        this.baseScale = this.scale;
 
         this.rangeCircle = scene.add.circle(
             x, y,
@@ -83,13 +86,7 @@ export class Tower extends Phaser.GameObjects.Sprite {
         this.rangeCircle.setStrokeStyle(2, stats.color, 0.5);
         
         // Визуальный эффект улучшения
-        this.scene.tweens.add({
-            targets: this,
-            scale: 1.3,
-            duration: 150,
-            yoyo: true,
-            ease: 'Quad.easeOut'
-        });
+        this.playScaleEffect(1.3, 150);
 
         return true;
     }
@@ -127,13 +124,8 @@ export class Tower extends Phaser.GameObjects.Sprite {
             this.shoot(target, bullets);
             this.lastFired = time;
 
-            // Анимация поворота/отдачи
-            this.scene.tweens.add({
-                targets: this,
-                scale: 1.15,
-                duration: 80,
-                yoyo: true
-            });
+            // Анимация отдачи
+            this.playScaleEffect(1.15, 80);
         }
     }
 
@@ -157,4 +149,21 @@ export class Tower extends Phaser.GameObjects.Sprite {
         this.rangeCircle.destroy();
         super.destroy(fromScene);
     }
+
+    private playScaleEffect(targetScale: number, duration: number) {
+    this.scaleTween?.stop();
+    this.setScale(this.baseScale);
+
+    this.scaleTween = this.scene.tweens.add({
+        targets: this,
+        scale: this.baseScale * targetScale,
+        duration,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+            this.setScale(this.baseScale);
+            this.scaleTween = undefined;
+        }
+    });
+}
 }
