@@ -31,12 +31,15 @@
 - game_start
 - wave_5_reached
 - wave_10_reached
-- wave_15_reached
 - game_over
 - restart
 - game_start
+- wave_5_reached
+- wave_10_reached
+- wave_15_reached
 - wave_20_reached
 - wave_25_reached
+- game_over
 
 # Результаты проверки
 Все события совпали с ожидаемым порядком
