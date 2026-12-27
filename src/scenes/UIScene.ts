@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG, WAVES } from '../config';
+import { GameScene } from './GameScene';
 
 export class UIScene extends Phaser.Scene {
     private goldText!: Phaser.GameObjects.Text;
@@ -239,9 +240,10 @@ export class UIScene extends Phaser.Scene {
         ).setOrigin(0.5).setDepth(201).setInteractive({ useHandCursor: true });
 
         button.on('pointerdown', () => {
-            this.scene.stop('GameScene');
+            const gameScene = this.scene.get('GameScene') as GameScene;
+            const nextRunId = gameScene.trackRestart();
             this.scene.stop('UIScene');
-            this.scene.start('MenuScene');
+            gameScene.scene.restart({ runId: nextRunId });
         });
     }
 }

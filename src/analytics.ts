@@ -3,7 +3,7 @@ import { version } from '../package.json';
 type Params = Record<string, string | number | boolean>;
 type Metrika = (id: number, method: 'reachGoal', goal: string, params: Params) => void;
 
-const COUNTER_ID = 115091342;
+const COUNTER_ID = 115939065;
 
 export function track(event: string, params: Params = {}): void {
   const data = { ...params, game_version: version };

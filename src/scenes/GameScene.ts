@@ -30,6 +30,8 @@ export class GameScene extends Phaser.Scene {
     private towerSlots: { x: number; y: number }[] = [];
     private lockedTowerSlots: { x: number; y: number; cost: number; unlocked: boolean; graphics?: Phaser.GameObjects.Graphics }[] = [];
     private spawnTimer?: Phaser.Time.TimerEvent;
+    private reachedMilestones = new Set<number>();
+    private runStartedAt = 0;
 
     private runId = '';
 
@@ -37,7 +39,8 @@ export class GameScene extends Phaser.Scene {
         super('GameScene');
     }
 
-    init() {
+    init(data?: { runId?: string }) {
+        this.runId = data?.runId ?? '';
         this.gold = CONFIG.START_GOLD;
         this.hp = CONFIG.START_HP;
         this.currentWave = 0;
@@ -50,6 +53,7 @@ export class GameScene extends Phaser.Scene {
         this.bossWarningShown = false;
         this.shownFirstKillTip = false;
         this.shownLeakTip = false;
+        this.reachedMilestones.clear();
     }
 
     create() {
@@ -71,7 +75,12 @@ export class GameScene extends Phaser.Scene {
         });
         this.emitUIUpdate();
 
-        this.runId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        if (!this.scene.isActive('UIScene')) {
+            this.scene.launch('UIScene');
+        }
+
+        this.runId = this.runId || (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        this.runStartedAt = Date.now();
         track('game_start', { run_id: this.runId });
     }
 
@@ -139,9 +148,9 @@ export class GameScene extends Phaser.Scene {
 
         this.lockedTowerSlots = [
             { x: 150, y: 500, cost: 250, unlocked: false },
-            { x: 450, y: 550, cost: 350, unlocked: false },
+            { x: 440, y: 550, cost: 350, unlocked: false },
             { x: 850, y: 300, cost: 450, unlocked: false },
-            { x: 900, y: 500, cost: 600, unlocked: false },
+            { x: 910, y: 500, cost: 600, unlocked: false },
         ];
     }
 
@@ -635,6 +644,8 @@ export class GameScene extends Phaser.Scene {
     private victory() {
         if (this.isGameOver) return;
         this.isGameOver = true;
+        track('game_over', {run_id: this.runId, last_wave: this.currentWave, hp_remaining: this.hp,
+            duration_sec: Math.round((Date.now() - this.runStartedAt) / 1000), result: 'victory'});
         this.spawnTimer?.remove(false);
         this.spawnTimer = undefined;
         this.enemies.clear(true, true);
@@ -669,11 +680,19 @@ export class GameScene extends Phaser.Scene {
     private gameOver() {
         if (this.isGameOver) return;
         this.isGameOver = true;
+        track('game_over', {run_id: this.runId, last_wave: this.currentWave, hp_remaining: this.hp,
+            duration_sec: Math.round((Date.now() - this.runStartedAt) / 1000), result: 'defeat'});
         this.spawnTimer?.remove(false);
         this.spawnTimer = undefined;
         this.enemies.clear(true, true);
         this.bullets.clear(true, true);
         this.events.emit('game-over');
+    }
+
+    public trackRestart() {
+        const nextRunId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        track('restart', {previous_run_id: this.runId, next_run_id: nextRunId, last_wave: this.currentWave});
+        return nextRunId;
     }
 
     // Универсальный метод обновления UI
@@ -693,6 +712,7 @@ export class GameScene extends Phaser.Scene {
         if (this.isGameOver || this.isBossPhase) return;
         this.spawnTimer?.remove(false);
         this.currentWave = wave;
+        this.trackWaveMilestone(wave);
         this.waveSpawnIndex = 0;
         this.isWaveTransitioning = false;
 
@@ -716,6 +736,14 @@ export class GameScene extends Phaser.Scene {
             loop: true
         });
         this.trySpawnEnemy();
+    }
+
+    private trackWaveMilestone(wave: number) {
+        const milestones = [5, 10, 15, 20, 25];
+        if (!milestones.includes(wave)) return;
+        if (this.reachedMilestones.has(wave)) return;
+        this.reachedMilestones.add(wave);
+        track(`wave_${wave}_reached`, {run_id: this.runId});
     }
 
     private showWaveMessage(message: string) {
